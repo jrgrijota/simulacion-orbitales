@@ -1,0 +1,384 @@
+// Orbitales atómicos · estado, interfaz, visor, exportación y enlace reproducible.
+'use strict';
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const Q = new URLSearchParams(location.search);
+const MOVIL = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+const MOV_RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── Estado (todo lo que distingue una vista de otra viaja en el enlace) ──
+const DEF = { vista: 'orbital', nivel: 'bach', n: 3, l: 2, k: 4, Z: 1, rep: 'iso', p: 90, exp: 0, fase: true, ejes: true, nodos: false, fondo: 'oscuro', corte: 'no', plano: 'xz', cs: '', curvas: true, yaw: 0.62, pitch: 0.26, zoom: 1, el: 26, sub: '3d', ka: 4, zef: 'slater', esc: 'orb', acum: false };
+const S = Object.assign({}, DEF);
+const OPC = { vista: ['orbital', 'atomo'], nivel: ['bach', 'uni'], rep: ['iso', 'dens', 'puntos'], fondo: ['oscuro', 'blanco'], corte: ['no', 'mitad', 'cuna'], plano: ['xy', 'xz', 'yz'], zef: ['slater', 'cr'], esc: ['orb', 'atomo', 'h'] };
+function leeURL() {
+    for (const k in DEF) {
+        if (!Q.has(k)) continue; const v = Q.get(k), d = DEF[k];
+        if (typeof d === 'boolean') S[k] = v === '1';
+        else if (typeof d === 'number') { const x = parseFloat(v); if (isFinite(x)) S[k] = x; }
+        else if (k === 'el') { const i = ELEM.findIndex(e => e[0].toLowerCase() === v.toLowerCase()); if (i >= 0) S.el = i + 1; }
+        else if (OPC[k] ? OPC[k].includes(v) : true) S[k] = v;
+    }
+    if (Q.has('el') && isNaN(+Q.get('el'))) { const i = ELEM.findIndex(e => e[0].toLowerCase() === Q.get('el').toLowerCase()); S.el = i >= 0 ? i + 1 : DEF.el; }
+}
+function sanea() {
+    const ent = (v, a, b) => Math.min(b, Math.max(a, Math.round(v)));
+    S.n = ent(S.n, 1, 6); S.l = ent(S.l, 0, Math.min(S.n - 1, 3)); S.k = ent(S.k, 0, 2 * S.l); S.Z = ent(S.Z, 1, 10);
+    S.p = ent(S.p, 10, 99); S.exp = ent(S.exp, -10, 10); S.el = ent(S.el, 1, 36);
+    const c = configuracion(S.el); if (!c[S.sub]) S.sub = LLENADO.filter(s => c[s]).pop();
+    S.ka = ent(S.ka, 0, 2 * LETRA_L.indexOf(S.sub[1]));
+    S.pitch = Math.min(1.45, Math.max(-1.45, S.pitch)); S.zoom = Math.min(8, Math.max(0.35, S.zoom));
+    if (!/^[pn]{2}$/.test(S.cs)) S.cs = '';
+    if (S.corte !== 'no' && !S.cs) fijaCorte();
+}
+function parametros() {
+    const P = new URLSearchParams();
+    const solo = S.vista === 'atomo' ? ['n', 'l', 'k', 'Z'] : ['el', 'sub', 'ka', 'zef', 'esc'];
+    for (const k in DEF) {
+        if (solo.includes(k) || S[k] === DEF[k]) continue; if (k === 'cs' && S.corte === 'no') continue;
+        const v = S[k]; P.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'number' ? String(+v.toFixed(3)) : k === 'el' ? ELEM[v - 1][0] : v);
+    }
+    if (S.vista === 'atomo') P.set('el', ELEM[S.el - 1][0]);
+    return P.toString();
+}
+const enlace = () => location.origin + location.pathname + (parametros() ? '?' + parametros() : '');
+let tHist = 0;
+function guardaURL() { clearTimeout(tHist); tHist = setTimeout(() => { try { history.replaceState(null, '', location.pathname + (parametros() ? '?' + parametros() : '')); } catch (e) { } }, 350); }
+
+// Orbital que se está viendo
+function orb() {
+    if (S.vista === 'atomo') { const n = +S.sub[0], l = LETRA_L.indexOf(S.sub[1]); return { n, l, k: Math.min(S.ka, 2 * l), Z: zef(S.el, S.sub, S.zef), nu: nuSTO(n, S.zef) }; }
+    return { n: S.n, l: S.l, k: S.k, Z: S.Z, nu: 0 };
+}
+const radioAtomo = () => RADIO_PM[S.el - 1] / A0_PM;
+// Radio que encierra el 90 % del subnivel más extenso: lo que abarca el visor en la escala «Átomo»
+const radioExterno = () => Math.max(radioAtomo(), ...distribucionAtomo(S.el, S.zef).capas.map(q => radial(q).cuantil(0.9) / q.z));
+// Mayor distancia a la que |ψ| alcanza el isovalor (Z = 1): acota el recorrido de los rayos
+function radioIso(o, iso) { const rad = radial(o), q = 2 / (o.nu || o.n), am = Math.sqrt(angMax(o.l, o.k)); for (let r = rad.rMax; r > 0; r -= rad.rMax / 1500) { const rho = q * r; if (Math.abs(radU(o, rho)) * Math.pow(rho, o.l) * am >= iso) return r + rad.rMax / 1500; } return rad.rMax; }
+// Semialtura del visor (a0) y radio de trabajo
+function encuadre() {
+    const o = orb(), M = medidas(o), Rb = M.R / o.Z; let v = Rb * 0.92;
+    if (S.vista === 'atomo') { if (S.esc === 'atomo') v = radioExterno() * 1.2; else if (S.esc === 'h') v = medidas({ n: o.n, l: o.l, k: o.k, nu: 0 }).R * 0.92; }
+    return { o, M, Rb, view: v / S.zoom };
+}
+// Corte: el plano elegido y, en la cuña, un segundo plano perpendicular. Se quita la parte que mira a la cámara.
+const EJE = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, PLANO = { xy: ['z', 'y'], xz: ['y', 'x'], yz: ['x', 'z'] };
+function fijaCorte() { const B = baseCamara(S.yaw, S.pitch); S.cs = PLANO[S.plano].map(e => { const a = EJE[e]; return -(a[0] * B.F[0] + a[1] * B.F[1] + a[2] * B.F[2]) >= 0 ? 'p' : 'n'; }).join(''); }
+function normalesCorte() { const [e1, e2] = PLANO[S.plano], sg = (i) => S.cs[i] === 'n' ? -1 : 1, n1 = EJE[e1].map(v => v * sg(0)); return [n1, S.corte === 'cuna' ? EJE[e2].map(v => v * sg(1)) : n1]; }
+
+// ── Lienzo y motor ──
+const cv = $('#cv'), vis = $('#vis'), ovs = $('#ovs');
+let motor = Q.get('webgl') === '0' ? null : crearMotor(cv);
+if (!motor) { motor = crearMotor2D(cv); S.rep = 'puntos'; }
+const V = { w: 600, h: 600 };
+const T = { fRap: 0.55, msRap: 0, msFino: 0, escFino: 1, tInter: 0, necesita: 'fino', pend: false, arrastrado: false, hoverR: null };
+function escalaFina() { const dpr = window.devicePixelRatio || 1; let e = Math.min(2, dpr < 1.5 ? 1.5 : dpr); const tope = MOVIL ? 1.5e6 : 2.8e6; return Math.max(0.5, Math.min(e, Math.sqrt(tope / (V.w * V.h)))) * (T.limFino || 1); }
+function tam(esc) { const w = Math.max(2, Math.round(V.w * esc)), h = Math.max(2, Math.round(V.h * esc)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return esc; }
+function uniformes() {
+    const E = encuadre(), B = baseCamara(S.yaw, S.pitch), [n1, n2] = normalesCorte(), o = E.o;
+    const isoU = E.M.iso(S.p / 100), Rm = S.rep === 'iso' && S.corte === 'no' ? Math.min(E.Rb, radioIso(o, isoU) / o.Z * 1.03) : E.Rb;
+    return { E, B, u: { R: B.R, U: B.U, F: B.F, view: E.view, Rb: Rm, iso: isoU, ref: E.M.iso(0.8), mx: E.M.mx, Z: o.Z, nu: o.nu, n: o.n, l: o.l, k: o.k, modo: S.rep === 'dens' ? 1 : 0, fase: S.fase, claro: S.fondo === 'blanco', cut: S.corte !== 'no', cutN: n1, cutN2: n2, cur: S.curvas, exp: Math.pow(2, S.exp / 5) } };
+}
+function pintaVolumen(fino, escFija) {
+    const { u } = uniformes(), t0 = performance.now();
+    u.ns = escFija ? 420 : fino ? (u.n >= 5 ? 360 : 300) : 110;
+    tam(escFija || (fino ? (T.escFino = escalaFina()) : Math.max(0.3, T.escFino * T.fRap)));
+    motor.pintaVolumen(u); motor.espera();
+    const ms = performance.now() - t0;
+    if (escFija) return;
+    if (fino) { T.msFino = ms; if (ms > 450 && (T.limFino || 1) > 0.5) T.limFino = (T.limFino || 1) * 0.8; }
+    else { T.msRap = ms; if (ms > 30) T.fRap = Math.max(0.28, T.fRap * 0.85); else if (ms < 11) T.fRap = Math.min(0.8, T.fRap * 1.08); }
+}
+// Nube de puntos: memoria circular en la GPU. Cada punto nuevo se sortea en ese instante con |ψ|².
+const PT = { cap: 0, cab: 0, n: 0, total: 0, firma: '', t0: 0, tAnt: 0, resto: 0, tmp: new Float32Array(5 * 8192), p: [0, 0, 0, 0] };
+const VIDA = 7;
+function capacidad() { if (!motor.webgl) return S.acum ? 14000 : 5000; return S.acum ? (MOVIL ? 120000 : 320000) : (MOVIL ? 26000 : 72000); }
+function sorteaLote(o, cuantos, t, repartidos) {
+    const d = PT.tmp, p = PT.p;
+    for (let i = 0; i < cuantos; i++) { sorteoOrbital(o, Math.random, p); const j = i * 5; d[j] = p[0] / o.Z; d[j + 1] = p[1] / o.Z; d[j + 2] = p[2] / o.Z; d[j + 3] = repartidos ? t - Math.random() * VIDA : t; d[j + 4] = p[3]; }
+}
+function escribe(cuantos) {   // escribe PT.tmp en la memoria circular, a partir de la cabeza
+    let hecho = 0;
+    while (hecho < cuantos) { const k = Math.min(cuantos - hecho, PT.cap - PT.cab); motor.ptsEscribe(PT.cab, PT.tmp.subarray(hecho * 5, (hecho + k) * 5)); PT.cab = (PT.cab + k) % PT.cap; hecho += k; }
+    PT.n = Math.min(PT.cap, PT.n + cuantos); PT.total += cuantos;
+}
+function pintaPuntos(ahora) {
+    const { u, E } = uniformes(), o = E.o, cap = capacidad(), firma = claveOrb(o) + '_' + o.k + '_' + o.Z + '_' + S.acum + '_' + cap;
+    if (PT.firma !== firma) {
+        PT.firma = firma; PT.cap = cap; PT.cab = 0; PT.n = 0; PT.total = 0; PT.t0 = ahora; PT.tAnt = ahora; PT.resto = 0; motor.ptsReserva(cap);
+        if (!S.acum) { let q = cap; while (q > 0) { const k = Math.min(q, 8192); sorteaLote(o, k, 0, true); escribe(k); q -= k; } PT.total = 0; }
+    }
+    const t = (ahora - PT.t0) / 1000, dt = Math.min(0.1, Math.max(0, (ahora - PT.tAnt) / 1000)); PT.tAnt = ahora;
+    const quieto = MOV_RED && !S.acum;
+    if (!quieto && !(S.acum && PT.n >= PT.cap)) {
+        const ritmo = S.acum ? (motor.webgl ? (MOVIL ? 2500 : 6000) : 600) : PT.cap / VIDA;
+        PT.resto += ritmo * dt; let k = Math.min(8192, Math.floor(PT.resto)); PT.resto -= k;
+        if (S.acum) k = Math.min(k, PT.cap - PT.n);
+        if (k > 0) { sorteaLote(o, k, t, false); escribe(k); }
+    }
+    const esc = tam(Math.min(2, window.devicePixelRatio || 1));
+    Object.assign(u, { tiempo: t, vida: VIDA, acum: S.acum || quieto, cuantos: S.acum ? PT.n : PT.cap, px: (document.body.classList.contains('proy') ? 3.0 : 2.15) * esc * Math.min(1.6, Math.max(0.8, Math.min(V.w, V.h) / 600)) * (motor.webgl ? 1 : 1.5) });
+    motor.pintaPuntos(u);
+    if (S.acum) { const el = $('#v-pts'), txt = PT.n.toLocaleString('es-ES') + ' posiciones' + (PT.n >= PT.cap ? ' (máximo)' : ''); if (el.textContent !== txt) { el.textContent = txt; if ((PT.n & 0x3ff) < 120 || PT.n >= PT.cap) dibujaOverlay(); } }
+}
+function pide(tipo) { if (tipo) { T.necesita = tipo; if (tipo === 'rapido') T.tInter = performance.now(); } if (!T.pend) { T.pend = true; requestAnimationFrame(cuadro); } }
+function cuadro(ahora) {
+    T.pend = false;
+    if (S.rep === 'puntos') { pintaPuntos(ahora); diag(); pide(); return; }
+    const siempreFino = T.msFino > 0 && T.msFino < 20;
+    if (T.necesita === 'rapido' && !siempreFino) { pintaVolumen(false); T.necesita = 'espera'; pide(); }
+    else if (T.necesita === 'espera') { if (performance.now() - T.tInter > 170) { pintaVolumen(true); T.necesita = null; } else pide(); }
+    else if (T.necesita) { pintaVolumen(true); T.necesita = null; }
+    diag();
+}
+// La vista cambia: primero una imagen rápida, y la definitiva al soltar
+function cambiaVista() { dibujaOverlay(); guardaURL(); pide('rapido'); }
+function diag() { if (!Q.has('fps')) return; const f = $('#fps'); f.hidden = false; f.textContent = `${cv.width}×${cv.height} px\nrápido ${T.msRap.toFixed(1)} ms (×${T.fRap.toFixed(2)})\nfino ${T.msFino.toFixed(1)} ms (×${T.escFino.toFixed(2)})\n${motor.webgl ? 'WebGL2' : 'lienzo 2D'} · puntos ${PT.n}`; }
+
+// ── Capa de rótulos (SVG): ejes, escala, título, nodos y radios ──
+const nombreSVG = (o) => o.n + LETRA_L[o.l] + (ORB[o.l][o.k].sub ? `<tspan dy="0.3em" font-size="72%">${ORB[o.l][o.k].sub}</tspan><tspan dy="-0.3em">\u200b</tspan>` : '');
+const pmTxt = (a0) => { const pm = a0 * A0_PM; return (pm >= 100 ? coma(pm, 0) : cifras(pm, 3)) + ' pm'; };
+function overlaySVG(exporta) {
+    const E = encuadre(), o = E.o, B = baseCamara(S.yaw, S.pitch), w = V.w, h = V.h, sc = Math.min(w, h) / 2 / E.view, cx = w / 2, cy = h / 2;
+    const claro = S.fondo === 'blanco', tinta = claro ? '#34424e' : '#c9d6e2', fuerte = claro ? '#14212d' : '#ffffff', proy = document.body.classList.contains('proy') && !exporta;
+    const fs = proy ? 22 : Math.min(w, h) < 380 ? 14 : 15.5, F = 'Inter,Segoe UI,system-ui,-apple-system,Roboto,Helvetica Neue,Arial,sans-serif';
+    const pr = (p) => [cx + (p[0] * B.R[0] + p[1] * B.R[1] + p[2] * B.R[2]) * sc, cy - (p[0] * B.U[0] + p[1] * B.U[1] + p[2] * B.U[2]) * sc];
+    let s = '';
+    if (S.ejes) [['x', EJE.x], ['y', EJE.y], ['z', EJE.z]].forEach(([t, d]) => {
+        const L = E.view * (Math.min(w, h) < 460 ? 0.68 : 0.82), a = pr(d.map(v => v * L * 0.76)), b = pr(d.map(v => v * L)), c = pr(d.map(v => -v * L * 0.76)), e = pr(d.map(v => -v * L * 0.92)), o0 = [cx, cy];
+        s += `<line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${a[0].toFixed(1)}" y2="${a[1].toFixed(1)}" stroke="${tinta}" stroke-width="1" opacity=".3" stroke-dasharray="2 5"/>`;
+        s += `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${tinta}" stroke-width="1.4" opacity=".85"/><line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${e[0].toFixed(1)}" y2="${e[1].toFixed(1)}" stroke="${tinta}" stroke-width="1.4" opacity=".45"/>`;
+        const dx = b[0] - o0[0], dy = b[1] - o0[1], m = Math.hypot(dx, dy); if (m > 12) s += `<text x="${(b[0] + dx / m * 13).toFixed(1)}" y="${(b[1] + dy / m * 13 + 5).toFixed(1)}" font-size="${fs + 1.5}" font-style="italic" font-family="Cambria Math,STIX Two Math,Times New Roman,serif" fill="${tinta}" text-anchor="middle">${t}</text>`;
+    });
+    const circ = (r, col, dash, op, sw = 1.3) => `<circle cx="${cx}" cy="${cy}" r="${(r * sc).toFixed(1)}" fill="none" stroke="${col}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} opacity="${op}"/>`;
+    const rot = (r, txt, col, ang) => { const x0 = cx + r * sc * Math.cos(ang), y = cy - r * sc * Math.sin(ang), dentro = x0 + txt.length * fs * 0.52 > w - 8, x = dentro ? x0 - 12 : x0 + 8; return `<text x="${x.toFixed(1)}" y="${(y - (dentro ? 6 : 0)).toFixed(1)}" text-anchor="${dentro ? 'end' : 'start'}" font-size="${fs}" fill="${col}" paint-order="stroke" stroke="${claro ? '#fff' : '#0e161f'}" stroke-width="3.5" stroke-opacity=".8">${txt}</text>`; };
+    const cabe = (r) => r * sc < Math.hypot(w, h) / 2;
+    if (S.nodos) radial(o).nodos.forEach((r, i) => { r /= o.Z; if (cabe(r)) s += circ(r, tinta, '5 4', .9) + (i === 0 || proy ? rot(r, (i === 0 ? 'nodo radial · ' : '') + cifras(r, 3) + ' a₀', tinta, 0.5) : ''); });
+    if (S.vista === 'atomo' && cabe(radioAtomo())) s += circ(radioAtomo(), tinta, '2 6', .85) + rot(radioAtomo(), 'radio atómico · ' + RADIO_PM[S.el - 1] + ' pm', tinta, -0.82);
+    if (T.hoverR != null && !exporta && cabe(T.hoverR)) s += circ(T.hoverR, claro ? '#b84a12' : '#ffb27a', '', 1, 1.6) + rot(T.hoverR, 'r = ' + cifras(T.hoverR, 3) + ' a₀', claro ? '#b84a12' : '#ffb27a', 0.5);
+    // núcleo (en puntos y densidad no lo tapa nada)
+    if (S.rep === 'puntos') s += `<circle cx="${cx}" cy="${cy}" r="2.2" fill="${fuerte}" opacity=".9"/>`;
+    // escala
+    const objetivo = (proy ? 150 : 100) / sc, e10 = Math.pow(10, Math.floor(Math.log10(objetivo))), m = objetivo / e10, paso = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e10, px = paso * sc, yb = h - (proy ? 34 : 24);
+    s += `<g transform="translate(18 ${yb})"><path d="M0 -5V5M${px.toFixed(1)} -5V5M0 0H${px.toFixed(1)}" stroke="${fuerte}" stroke-width="1.7" fill="none"/><text x="${(px + 10).toFixed(1)}" y="5" font-size="${fs}" fill="${fuerte}">${cifras(paso, 2)} a₀ = ${pmTxt(paso)}</text></g>`;
+    // título
+    const quien = S.vista === 'atomo' ? ELEM[S.el - 1][0] + ' · ' : '', rep = S.rep === 'iso' ? `isosuperficie del ${S.p} %` : S.rep === 'dens' ? 'densidad |ψ|²' : S.acum ? `${PT.n.toLocaleString('es-ES')} posiciones sorteadas con |ψ|²` : 'posiciones sorteadas con |ψ|²';
+    const donde = S.vista === 'atomo' ? `Z<tspan dy="0.3em" font-size="72%">ef</tspan><tspan dy="-0.3em"> = ${coma(o.Z, S.zef === 'cr' ? 3 : 2)}</tspan>` : especie(S.Z);
+    const corte = S.corte === 'no' ? '' : ` · corte ${S.corte === 'mitad' ? 'por el plano ' + S.plano : 'en cuña'}`;
+    const ft = proy ? 34 : fs + 3;
+    const y1 = proy ? 46 : 28, estrecho = w < 560 && !proy, salto = proy ? 38 : fs + 9;
+    s += `<text x="18" y="${y1}" font-size="${ft}" font-weight="700" fill="${fuerte}">${quien}${nombreSVG(o)}<tspan font-weight="400" font-size="${proy ? 22 : fs}" fill="${tinta}"> · ${donde}${estrecho ? '' : ' · ' + rep + corte}</tspan></text>`;
+    if (estrecho) s += `<text x="18" y="${y1 + salto}" font-size="${fs}" fill="${tinta}">${rep}${corte}</text>`;
+    // leyenda de fase
+    if (S.fase) { const ancla = w < 700 || proy, yl = y1 + (ancla ? salto * (estrecho ? 2 : 1) : 0);
+        const cp = claro ? '#d1540f' : '#e36a26', cn = claro ? '#1a5cad' : '#3a84d8', x0 = ancla ? 18 : w - 18 - (fs * 9.4);
+        s += `<g font-size="${fs}" fill="${tinta}"><circle cx="${x0 + 6}" cy="${yl - 5}" r="6" fill="${cp}"/><text x="${x0 + 18}" y="${yl}">ψ &gt; 0</text><circle cx="${x0 + fs * 5 + 6}" cy="${yl - 5}" r="6" fill="${cn}"/><text x="${x0 + fs * 5 + 18}" y="${yl}">ψ &lt; 0</text></g>`; }
+    if (!T.arrastrado && !exporta && !proy && h > 300 && w >= 560) s += `<text x="18" y="${yb - 22}" font-size="${fs}" fill="${tinta}" opacity=".85">${MOVIL ? 'Arrastra para girar · pellizca para acercar' : 'Arrastra para girar · rueda para acercar'}</text>`;
+    if (exporta) s += `<text x="${w - 18}" y="${h - 19}" font-size="${fs}" fill="${tinta}" text-anchor="end">SimulaCiencia · simulaciencia.es</text>`;
+    return `<g font-family="${F}">${s}</g>`;
+}
+function dibujaOverlay() { ovs.setAttribute('viewBox', `0 0 ${V.w} ${V.h}`); ovs.innerHTML = overlaySVG(false); }
+
+// ── Panel de datos ──
+const tex = (t) => { try { return katex.renderToString(t, { throwOnError: false }); } catch (e) { return ''; } };
+const a0pm = (r) => `${cifras(r, 3)} a₀ = ${pmTxt(r)}`;
+const GRAF = {};   // opciones de cada gráfica, para poder ampliarla
+function leeR(o) { return (r) => `r = ${cifras(r, 3)} a₀ = ${pmTxt(r)}`; }
+function alPasar(r) { T.hoverR = r; dibujaOverlay(); }
+function renderDer() {
+    const der = $('#der'), o = orb(), rad = radial(o), uni = S.nivel === 'uni';
+    let h = '';
+    if (S.vista === 'orbital') {
+        const Z = o.Z, xm = Math.max(1, +(rad.r995 * 1.08 / Z).toPrecision(2)), R = (r) => Rnl(o.n, o.l, Z, r), P = (r) => { const v = R(r); return r * r * v * v; };
+        const E = -RYD_EV * Z * Z / (o.n * o.n), nr = o.n - o.l - 1;
+        h += `<p class="tit">Función de onda <span class="lig solo-uni">· ψ = R(r) · Y(θ, φ)</span></p>`;
+        h += `<div class="solo-uni"><div class="form">${tex(formulaR(o.n, o.l))}</div><div class="form">${tex(`Y_{${LETRA_L[o.l]}${ORB[o.l][o.k].tex ? '_{' + ORB[o.l][o.k].tex + '}' : ''}} = ${ORB[o.l][o.k].Y}\\qquad \\rho = \\frac{Zr}{a_0}`)}</div></div>`;
+        h += `<p class="nota solo-bach">Un orbital es la región donde es más probable encontrar al electrón. Su tamaño lo fija <i>n</i>; su forma, <i>l</i>; su orientación, <i>m</i>.</p>`;
+        h += `<div class="solo-uni"><div class="g-cab"><b style="color:var(--neg)">R(r)</b><span class="nota">función radial · a₀<sup>−3/2</sup></span><button type="button" class="amp" data-amp="gR" aria-label="Ampliar la gráfica" title="Ampliar">⤢</button></div><div class="graf" id="gR"></div></div>`;
+        h += `<div class="g-cab"><b style="color:var(--pos)">${uni ? 'r² R²(r)' : 'Probabilidad radial'}</b><span class="nota">${uni ? 'distribución radial · a₀<sup>−1</sup>' : 'a cada distancia <i>r</i>'}</span><button type="button" class="amp" data-amp="gP" aria-label="Ampliar la gráfica" title="Ampliar">⤢</button></div><div class="graf" id="gP"></div>`;
+        h += `<table class="d">
+          <tr><td>Energía E<sub>${o.n}</sub></td><td>${coma(E, Math.abs(E) < 10 ? 3 : 2)} eV<span class="solo-uni"> (${cifras(-Z * Z / (2 * o.n * o.n), 3)} E<sub>h</sub>)</span></td></tr>
+          <tr><td>Nodos radiales</td><td>${nr}${nr ? ' (' + rad.nodos.map(r => cifras(r / Z, 3)).join('; ') + ' a₀)' : ''}</td></tr>
+          <tr><td>Nodos angulares</td><td>${ORB[o.l][o.k].nodos}</td></tr>
+          <tr><td>Radio más probable</td><td>${a0pm(rad.rmp / Z)}</td></tr>
+          <tr class="solo-uni"><td>Radio medio ⟨r⟩</td><td>${a0pm(rad.rMedio / Z)}</td></tr>
+          <tr class="solo-uni"><td>|<i>m</i>| · degeneración</td><td>${ORB[o.l][o.k].m} · ${o.n * o.n} orbitales con E<sub>${o.n}</sub></td></tr>
+        </table>`;
+        h += `<ul class="leer solo-bach">${S.rep === 'iso' ? `<li>La superficie encierra el <b>${S.p} %</b> de la probabilidad de encontrar al electrón.</li>` : S.rep === 'dens' ? '<li>Cuanto <b>más intenso</b> es el color, más probable es encontrar ahí al electrón.</li>' : '<li>Cada punto es <b>una posición posible</b> del electrón, sorteada en el momento. No es una trayectoria.</li>'}<li>El color indica el <b>signo de ψ</b> (la fase), no la carga.</li>${nr + o.l ? '<li>En un <b>nodo</b> la probabilidad es cero.</li>' : ''}</ul>`;
+        der.innerHTML = h;
+        const marcasN = rad.nodos.map(r => ({ x: r / Z, col: '#14212d', nodo: 1 }));
+        GRAF.gR = { tit: `R(r) del ${nombreOrbTxt(o.n, o.l, o.k)} · ${especie(Z)}`, xm, curvas: [{ f: R, col: '#1a5cad', lw: 2.2 }], marcas: marcasN, lee: leeR(o), alPasar, h: 104, aria: 'Función de onda radial' };
+        GRAF.gP = { tit: `Distribución radial r²R² del ${nombreOrbTxt(o.n, o.l, o.k)} · ${especie(Z)}`, xm, curvas: [{ f: P, col: '#b84a12', lw: 2.2, rel: .14 }], marcas: [{ x: rad.rmp / Z, col: '#b84a12', c: 0, t: 'máx. ' + cifras(rad.rmp / Z, 3), lado: 'izq' }].concat(uni ? [{ x: rad.rMedio / Z, col: '#4a5b68', c: 0, t: '⟨r⟩', lado: 'der', y: 34 }] : [], marcasN), lee: leeR(o), alPasar, h: uni ? 116 : 170, aria: 'Distribución radial de probabilidad' };
+        if (uni) montaGrafica($('#gR'), Object.assign({}, GRAF.gR));
+        montaGrafica($('#gP'), Object.assign({}, GRAF.gP));
+    } else {
+        const D = distribucionAtomo(S.el, S.zef), sel = D.capas.find(q => q.sub === S.sub), ext = D.capas[D.capas.length - 1], c = configuracion(S.el);
+        const rExt = Math.max(...D.capas.map(q => radial(q).r995 / q.z)), xm = rExt > 9 ? 30 : rExt > 2.8 ? 10 : 3, x0 = xm / 3000;
+        const NOM = ['K', 'L', 'M', 'N'], bandas = [];
+        for (let n = 1; n <= 4; n++) { const qs = D.capas.filter(q => q.n === n); if (!qs.length) continue; let bx = 0, bv = 0; for (let i = 0; i <= 400; i++) { const x = x0 * Math.pow(xm / x0, i / 400), v = qs.reduce((a, q) => a + q.D(x), 0); if (v > bv) { bv = v; bx = x; } } bandas.push({ x: bx, t: NOM[n - 1] }); }
+        const hid = radial({ n: sel.n, l: sel.l, nu: 0 });
+        h += `<p class="tit">Distribución radial del átomo <span class="lig solo-uni">· 4πr²ρ(r)</span></p>`;
+        h += `<div class="g-cab" style="margin-top:0"><span class="nota">electrones por a₀ de distancia al núcleo</span><button type="button" class="amp" data-amp="gA" aria-label="Ampliar la gráfica" title="Ampliar">⤢</button></div><div class="graf" id="gA"></div>`;
+        h += `<div class="ley"><span>— total</span><span style="color:var(--pos)">— ${S.sub}</span><span style="color:#7c8b97;font-weight:400">— otros subniveles</span><span class="nota" style="margin-left:auto;font-style:italic;font-weight:400">r / a₀ (escala log.)</span></div>`;
+        h += `<p class="nota">${c['3d'] && c['4s'] ? 'El 4s se extiende más lejos que el 3d: es el que marca el tamaño del átomo y el primero que se pierde al ionizar.' : D.capas.length > 1 ? 'Cada máximo es una capa. Los electrones internos apantallan al núcleo: por eso <i>Z</i><sub>ef</sub> disminuye hacia fuera.' : 'Con un solo subnivel ocupado no hay electrones internos que apantallen al núcleo.'}</p>`;
+        h += `<table class="d">
+          <tr><td>Subnivel elegido</td><td>${S.sub} · ${sel.e} e⁻</td></tr>
+          <tr><td><i>Z</i><sub>ef</sub> (${S.zef === 'cr' ? 'Clementi-Raimondi' : 'Slater'})</td><td>${coma(sel.z, S.zef === 'cr' ? 3 : 2)}</td></tr>
+          <tr><td>Radio más probable</td><td>${a0pm(rad.rmp / sel.z)}</td></tr>
+          <tr class="solo-uni"><td>Radio medio ⟨r⟩</td><td>${a0pm(rad.rMedio / sel.z)}</td></tr>
+          <tr><td>${S.sub} en el hidrógeno</td><td>${a0pm(hid.rmp)}</td></tr>
+          <tr><td>Radio atómico calculado</td><td>${RADIO_PM[S.el - 1]} pm</td></tr>
+        </table>`;
+        h += `<div class="solo-uni"><div class="form" style="margin-top:8px">${tex(`R_{${S.sub}}(r) \\propto r^{\\,n^*-1}\\,e^{-Z_\\mathrm{ef}\\,r/(n^* a_0)},\\quad n^* = ${String(sel.nu).replace('.', '{,}')}`)}</div><p class="nota" style="margin:6px 0 0">Orbital de tipo Slater: sin nodos radiales. Describe la región externa, la que fija el tamaño.</p></div>`;
+        der.innerHTML = h;
+        GRAF.gA = { tit: `Distribución radial 4πr²ρ(r) · ${ELEM[S.el - 1][0]} · Z_ef de ${S.zef === 'cr' ? 'Clementi-Raimondi' : 'Slater'}`, xm, x0, log: 1, xl: ' ', bandas, h: 196, aria: 'Distribución radial del átomo',
+            curvas: [{ f: D.total, col: '#14212d', lw: 2, rel: .1 }].concat(D.capas.filter(q => q !== sel).map(q => ({ f: q.D, col: '#9aa8b3', lw: 1.2 })), [{ f: sel.D, col: '#b84a12', lw: 2.4 }]), lee: leeR(o), alPasar };
+        montaGrafica($('#gA'), Object.assign({}, GRAF.gA));
+    }
+}
+function amplia(id) {
+    const g = GRAF[id]; if (!g) return; $('#graf-tit').textContent = g.tit;
+    const d = $('#dlg-graf'); d.showModal();
+    montaGrafica($('#graf-c'), Object.assign({}, g, { w: 940, h: 440, fs: 15, n: 700, alPasar: null }));
+}
+
+// ── Sincronizar la interfaz con el estado ──
+function sincroniza() {
+    sanea();
+    const o = orb(), uni = S.nivel === 'uni', atomo = S.vista === 'atomo';
+    document.body.className = document.body.className.replace(/\b(nivel|vista)-\w+/g, '').trim() + ` nivel-${S.nivel} vista-${S.vista}`;
+    $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(S[b.dataset.set] === b.dataset.val)));
+    $$('[data-chk]').forEach(c => { c.checked = !!S[c.dataset.chk]; });
+    $('#sec-orbital').hidden = atomo; $('#sec-atomo').hidden = !atomo;
+    // Orbital
+    $('#nom-orb').innerHTML = nombreOrb(S.n, S.l, S.k);
+    $('#chip-orb').textContent = especie(S.Z) + ' · exacto'; $('#chip-orb').title = 'Solución analítica para un solo electrón';
+    $('.t-n').textContent = uni ? 'principal' : 'nivel'; $('.t-l').textContent = uni ? 'secundario' : 'forma'; $('.t-m').textContent = uni ? 'real' : 'orientación';
+    $('#v-n').textContent = S.n; $('#v-l').textContent = S.l + ' · ' + LETRA_L[S.l]; $('#v-k').textContent = ORB[S.l][S.k].sub || '—'; $('#v-Z').textContent = S.Z;
+    const lim = { n: [1, 6], l: [0, Math.min(S.n - 1, 3)], k: [0, 2 * S.l], Z: [1, 10], el: [1, 36], ka: [0, 2 * o.l] };
+    $$('[data-paso]').forEach(b => { const k = b.dataset.paso, d = +b.dataset.d, ciclo = k === 'k' || k === 'ka'; b.disabled = ciclo ? lim[k][1] === 0 : (S[k] + d < lim[k][0] || S[k] + d > lim[k][1]); });
+    // Átomo
+    if (atomo) {
+        const e = ELEM[S.el - 1], c = configuracion(S.el);
+        $('#el-sim').textContent = e[0]; $('#el-nom').textContent = `${e[1]} · Z = ${S.el}`; $('#el-sel').value = S.el;
+        $('#el-conf').innerHTML = configuracionHTML(S.el) + `<small class="solo-uni"> · término ${e[2]}</small>`;
+        $('#subs').innerHTML = SUBS.filter(s => c[s]).map(s => `<button type="button" data-sub="${s}" aria-pressed="${s === S.sub}"><b>${s}</b><span>${c[s]} e⁻</span><em><i>Z</i><sub>ef</sub> = ${coma(zef(S.el, s, S.zef), S.zef === 'cr' ? 3 : 2)}</em></button>`).join('');
+        $('#v-ka').textContent = ORB[o.l][o.k].sub || '—';
+    }
+    // Representación
+    const sinGL = !motor.webgl;
+    $$('#seg-rep button').forEach(b => { b.disabled = sinGL && b.dataset.val !== 'puntos'; });
+    $('#op-iso').hidden = S.rep !== 'iso'; $('#op-dens').hidden = S.rep !== 'dens'; $('#op-puntos').hidden = S.rep !== 'puntos';
+    $('#sl-p').value = S.p; $('#v-p').textContent = S.p + ' %'; $('#sl-exp').value = S.exp; $('#v-exp').textContent = S.exp < -3 ? 'baja' : S.exp > 3 ? 'alta' : 'media';
+    $('#v-iso').innerHTML = `|ψ| = ${cientifica(medidas(o).iso(S.p / 100) * normaPsi(o), 3)} a₀<sup>−3/2</sup>`;
+    if (!S.acum) $('#v-pts').textContent = MOV_RED ? 'Cada punto es una posición sorteada con |ψ|².' : 'Cada destello es una posición sorteada con |ψ|² en ese instante.';
+    $('#op-corte').hidden = S.corte === 'no';
+    const sinNodos = atomo || radial(o).nodos.length === 0, cn = $('[data-chk="nodos"]'); cn.disabled = sinNodos; cn.parentElement.style.opacity = sinNodos ? .5 : 1; cn.parentElement.title = sinNodos ? (atomo ? 'Los orbitales de tipo Slater no tienen nodos radiales' : 'Este orbital no tiene nodos radiales') : '';
+    vis.classList.toggle('claro', S.fondo === 'blanco');
+    $('#aviso-gl').hidden = !sinGL; if (sinGL) $('#aviso-gl').textContent = 'Este navegador no admite WebGL2: se muestra solo la representación de puntos.';
+    document.title = `${atomo ? ELEM[S.el - 1][0] + ' ' : ''}${nombreOrbTxt(o.n, o.l, o.k)} · Orbitales atómicos`;
+    renderDer(); dibujaOverlay(); guardaURL(); pide('fino');
+}
+
+// ── Acciones ──
+function tostada(t) { const el = $('#tostada'); el.textContent = t; el.hidden = false; clearTimeout(tostada.t); tostada.t = setTimeout(() => { el.hidden = true; }, 2600); }
+async function copia(t, ok) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e2) { } a.remove(); } tostada(ok); }
+function descarga(blob, nombre) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const nombreArchivo = () => { const o = orb(); return ('orbital-' + (S.vista === 'atomo' ? ELEM[S.el - 1][0] + '-' : '') + o.n + LETRA_L[o.l] + (ORB[o.l][o.k].tex ? '-' + ORB[o.l][o.k].tex.replace(/[\^]/g, '').replace(/[()]/g, '') : '') + (S.vista === 'orbital' ? '-Z' + S.Z : '')); };
+const CITA = () => `Grijota, J. R. (2026). Orbitales atómicos [simulación interactiva]. SimulaCiencia. ${enlace()}`;
+async function exportaPNG() {
+    const k = 2; if (S.rep !== 'puntos' && motor.webgl) pintaVolumen(true, k);
+    const W = V.w * k, H = V.h * k, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    if (S.fondo === 'blanco') { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }
+    else { const gr = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.62); gr.addColorStop(0, '#1a2733'); gr.addColorStop(0.75, '#0e161f'); gr.addColorStop(1, '#0a1017'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+    g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, W, H);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${V.w} ${V.h}">${overlaySVG(true)}</svg>`;
+    await new Promise((res) => { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, W, H); res(); }; im.onerror = res; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    c.toBlob((b) => { descarga(b, nombreArchivo() + '.png'); tostada('Imagen guardada'); }, 'image/png');
+    pide('fino');
+}
+function exportaCSV(es) {
+    const sep = es ? ';' : ',', num = (x) => { const t = Math.abs(x) < 1e-300 ? '0' : x.toPrecision(6); return es ? t.replace('.', ',') : t; }, o = orb(), L = [];
+    L.push('# Orbitales atómicos · SimulaCiencia · ' + enlace());
+    if (S.vista === 'orbital') {
+        const rad = radial(o), rm = rad.r995 * 1.15 / o.Z, N = 600;
+        L.push(`# Orbital ${nombreOrbTxt(o.n, o.l, o.k)} de ${especie(o.Z)} (Z = ${o.Z}); solución exacta hidrogenoide. R en a0^(-3/2); r2R2 en a0^(-1).`);
+        L.push(['r_a0', 'r_pm', 'R', 'r2R2'].join(sep));
+        for (let i = 0; i <= N; i++) { const r = rm * i / N, R = Rnl(o.n, o.l, o.Z, r); L.push([num(r), num(r * A0_PM), num(R), num(r * r * R * R)].join(sep)); }
+    } else {
+        const D = distribucionAtomo(S.el, S.zef), N = 500, x0 = 0.001, xm = 30;
+        L.push(`# Átomo de ${ELEM[S.el - 1][1]} (Z = ${S.el}). Orbitales de tipo Slater con Z efectiva de ${S.zef === 'cr' ? 'Clementi y Raimondi (1963)' : 'las reglas de Slater (1930)'}: ` + D.capas.map(q => `${q.sub} ${q.z.toFixed(3)}`).join(', ') + '. Modelo aproximado.');
+        L.push('# Columnas: electrones por a0 (N·r²R²) de cada subnivel y total, 4πr²ρ(r).');
+        L.push(['r_a0', 'r_pm'].concat(D.capas.map(q => q.sub), ['total']).join(sep));
+        for (let i = 0; i <= N; i++) { const r = x0 * Math.pow(xm / x0, i / N); L.push([num(r), num(r * A0_PM)].concat(D.capas.map(q => num(q.D(r))), [num(D.total(r))]).join(sep)); }
+    }
+    descarga(new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' }), nombreArchivo() + '.csv'); tostada('Datos guardados');
+}
+function proyeccion(on) {
+    const b = document.body; if (on == null) on = !b.classList.contains('proy');
+    b.classList.toggle('proy', on); b.classList.remove('proy-ctl');
+    try { if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => { }); } catch (e) { }
+    setTimeout(mide, 60);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('proy')) proyeccion(false); else setTimeout(mide, 60); });
+const ACC = {
+    png: exportaPNG, csv: () => exportaCSV(false), 'csv-es': () => exportaCSV(true), cita: () => copia(CITA(), 'Cita copiada'),
+    enlace: () => copia(enlace(), 'Enlace copiado: abre exactamente esta vista'), proy: () => proyeccion(), modelo: () => $('#dlg-modelo').showModal(),
+    controles: () => document.body.classList.toggle('proy-ctl'),
+    'zoom+': () => { S.zoom = Math.min(8, S.zoom * 1.25); cambiaVista(); }, 'zoom-': () => { S.zoom = Math.max(0.35, S.zoom / 1.25); cambiaVista(); },
+    vista0: () => { S.yaw = DEF.yaw; S.pitch = DEF.pitch; S.zoom = 1; cambiaVista(); },
+    reinicia: () => { PT.firma = ''; },
+};
+document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); const menu = $('#menu-exportar');
+    if (!b || b.id !== 'b-exportar') { if (!menu.hidden) { menu.hidden = true; $('#b-exportar').setAttribute('aria-expanded', 'false'); } }
+    if (!b) return;
+    if (b.id === 'b-exportar') { menu.hidden = !menu.hidden; b.setAttribute('aria-expanded', String(!menu.hidden)); return; }
+    if (b.dataset.set) {
+        const k = b.dataset.set, v = b.dataset.val; if (S[k] === v) return; S[k] = v;
+        if (k === 'corte' || k === 'plano') { if (S.corte !== 'no') fijaCorte(); }
+        if (k === 'vista' || k === 'esc') S.zoom = 1;
+        if (k === 'zef') { /* cambia Z_ef y n* */ }
+        sincroniza();
+    } else if (b.dataset.paso) {
+        const k = b.dataset.paso, d = +b.dataset.d;
+        if (k === 'k') S.k = (S.k + d + 2 * S.l + 1) % (2 * S.l + 1);
+        else if (k === 'ka') { const m = 2 * orb().l + 1; S.ka = (Math.min(S.ka, m - 1) + d + m) % m; }
+        else { S[k] += d; if (k === 'n' || k === 'l' || k === 'el') S.zoom = 1; if (k === 'l') S.k = S.l === 1 ? 2 : S.l === 2 ? 4 : 0; }
+        sincroniza();
+    } else if (b.dataset.sub) { S.sub = b.dataset.sub; S.zoom = 1; sincroniza(); }
+    else if (b.dataset.amp) amplia(b.dataset.amp);
+    else if (b.dataset.acc && ACC[b.dataset.acc]) ACC[b.dataset.acc]();
+});
+document.addEventListener('change', (ev) => { const c = ev.target; if (c.dataset && c.dataset.chk) { S[c.dataset.chk] = c.checked; sincroniza(); } else if (c.id === 'el-sel') { S.el = +c.value; S.zoom = 1; S.sub = ''; sincroniza(); } });
+$('#sl-p').addEventListener('input', (ev) => { S.p = +ev.target.value; $('#v-p').textContent = S.p + ' %'; $('#v-iso').innerHTML = `|ψ| = ${cientifica(medidas(orb()).iso(S.p / 100) * normaPsi(orb()), 3)} a₀<sup>−3/2</sup>`; cambiaVista(); });
+$('#sl-p').addEventListener('change', sincroniza);
+$('#sl-exp').addEventListener('input', (ev) => { S.exp = +ev.target.value; $('#v-exp').textContent = S.exp < -3 ? 'baja' : S.exp > 3 ? 'alta' : 'media'; cambiaVista(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('proy') && !document.fullscreenElement) proyeccion(false); });
+$$('dialog').forEach(d => d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); }));
+
+// ── Girar, acercar ──
+const DEDOS = new Map(); let pellizco = 0;
+cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); DEDOS.set(ev.pointerId, [ev.clientX, ev.clientY]); pellizco = 0; });
+cv.addEventListener('pointermove', (ev) => {
+    const a = DEDOS.get(ev.pointerId); if (!a) return;
+    const dx = ev.clientX - a[0], dy = ev.clientY - a[1]; DEDOS.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (DEDOS.size === 1) { S.yaw -= dx * 0.0085; S.pitch = Math.min(1.45, Math.max(-1.45, S.pitch + dy * 0.0085)); T.arrastrado = true; cambiaVista(); }
+    else if (DEDOS.size === 2) { const [p, q] = [...DEDOS.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (pellizco) { S.zoom = Math.min(8, Math.max(0.35, S.zoom * d / pellizco)); cambiaVista(); } pellizco = d; }
+});
+const suelta = (ev) => { DEDOS.delete(ev.pointerId); pellizco = 0; };
+cv.addEventListener('pointerup', suelta); cv.addEventListener('pointercancel', suelta);
+cv.addEventListener('wheel', (ev) => { ev.preventDefault(); S.zoom = Math.min(8, Math.max(0.35, S.zoom * Math.exp(-ev.deltaY * 0.0012))); T.arrastrado = true; cambiaVista(); }, { passive: false });
+cv.addEventListener('dblclick', ACC.vista0);
+cv.addEventListener('keydown', (ev) => {
+    const k = ev.key, p = 0.12; let ok = true;
+    if (k === 'ArrowLeft') S.yaw += p; else if (k === 'ArrowRight') S.yaw -= p; else if (k === 'ArrowUp') S.pitch = Math.min(1.45, S.pitch + p); else if (k === 'ArrowDown') S.pitch = Math.max(-1.45, S.pitch - p);
+    else if (k === '+' || k === '=') S.zoom = Math.min(8, S.zoom * 1.2); else if (k === '-') S.zoom = Math.max(0.35, S.zoom / 1.2); else if (k === '0') { S.yaw = DEF.yaw; S.pitch = DEF.pitch; S.zoom = 1; } else ok = false;
+    if (ok) { ev.preventDefault(); T.arrastrado = true; cambiaVista(); }
+});
+cv.addEventListener('webglcontextrestored', () => location.reload());
+
+// ── Arranque ──
+function mide() { const r = vis.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; if (Math.abs(r.width - V.w) < 0.5 && Math.abs(r.height - V.h) < 0.5) return; V.w = r.width; V.h = r.height; dibujaOverlay(); pide(S.rep === 'puntos' ? null : 'fino'); }
+$('#el-sel').innerHTML = ELEM.map((e, i) => `<option value="${i + 1}">${i + 1} · ${e[0]} · ${e[1]}</option>`).join('');
+leeURL(); sincroniza();
+new ResizeObserver(mide).observe(vis); mide();
+if (Q.get('proy') === '1') { document.body.classList.add('proy'); setTimeout(mide, 60); }

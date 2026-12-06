@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbitales atómicos — Visor interactivo</title>
+    <!-- Página pública de esta simulación: simulaciencia.es. Esta dirección (github.io) es la que carga la web dentro de un iframe; la canónica evita que los buscadores la indexen como página aparte. -->
+    <meta name="description" content="Visor de orbitales atómicos para Bachillerato y universidad: isosuperficies con fase, densidad de probabilidad, nube de puntos, cortes con curvas de nivel, parte radial con nodos y radios, y carga nuclear efectiva en átomos de H a Kr.">
+    <link rel="canonical" id="canonical" href="https://simulaciencia.es/simulaciones/orbitales/">
+    <link rel="stylesheet" href="js/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="css/estilo.css?v=1">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <script src="js/estadisticas.js" data-sim="sim-orbitales"></script>
+</head>
+<body class="nivel-bach vista-orbital">
+<div class="app" id="app">
+
+    <header class="cab">
+        <a class="marca" href="https://simulaciencia.es/" target="_blank" rel="noopener" title="Más simulaciones en simulaciencia.es">
+            <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0e161f"/><ellipse cx="16" cy="9.5" rx="5" ry="6" fill="#e36a26"/><ellipse cx="16" cy="22.5" rx="5" ry="6" fill="#2a74c8"/><ellipse cx="16" cy="16" rx="11" ry="3" fill="none" stroke="#2a74c8" stroke-width="2.2"/></svg>
+            <span class="marca-t"><b>Orbitales atómicos</b><small>SimulaCiencia · Laboratorio</small></span>
+        </a>
+        <div class="seg" role="group" aria-label="Vista" id="seg-vista">
+            <button type="button" data-set="vista" data-val="orbital">Orbital</button>
+            <button type="button" data-set="vista" data-val="atomo">Átomo</button>
+        </div>
+        <div class="cab-der">
+            <span class="rot">Nivel</span>
+            <div class="seg" role="group" aria-label="Nivel" id="seg-nivel">
+                <button type="button" data-set="nivel" data-val="bach">Bachillerato</button>
+                <button type="button" data-set="nivel" data-val="uni">Universidad</button>
+            </div>
+            <div class="menu-caja">
+                <button type="button" class="btn" id="b-exportar" aria-haspopup="true" aria-expanded="false">Exportar ▾</button>
+                <div class="menu" id="menu-exportar" hidden>
+                    <button type="button" data-acc="png">Imagen PNG<small>La vista actual, con escala y leyenda</small></button>
+                    <button type="button" data-acc="csv">Datos CSV<small>Curvas radiales, punto decimal</small></button>
+                    <button type="button" data-acc="csv-es">Datos CSV para Excel<small>Coma decimal y punto y coma</small></button>
+                    <button type="button" data-acc="cita">Copiar cita<small>Referencia de esta herramienta</small></button>
+                </div>
+            </div>
+            <button type="button" class="btn" data-acc="enlace" title="Copia un enlace que abre exactamente esta vista">Enlace</button>
+            <button type="button" class="btn" data-acc="proy" title="Visor a pantalla completa, para proyector o pizarra digital">Modo proyección</button>
+            <button type="button" class="btn cuad" data-acc="modelo" aria-label="Sobre el modelo" title="Qué es exacto y qué es aproximado">?</button>
+        </div>
+    </header>
+
+    <main class="cuerpo">
+        <!-- ── Controles ── -->
+        <section class="pan izq" id="izq" aria-label="Controles">
+            <div id="sec-orbital">
+                <p class="tit">Estado</p>
+                <div class="nombre"><span id="nom-orb">1s</span><span class="chip" id="chip-orb">H · exacto</span></div>
+                <div class="qn"><span class="l"><i>n</i> <small class="t-n"></small></span><button type="button" class="b" data-paso="n" data-d="-1" aria-label="Disminuir n">−</button><output id="v-n">1</output><button type="button" class="b" data-paso="n" data-d="1" aria-label="Aumentar n">+</button></div>
+                <div class="qn"><span class="l"><i>l</i> <small class="t-l"></small></span><button type="button" class="b" data-paso="l" data-d="-1" aria-label="Disminuir l">−</button><output id="v-l">0</output><button type="button" class="b" data-paso="l" data-d="1" aria-label="Aumentar l">+</button></div>
+                <div class="qn"><span class="l"><i>m</i> <small class="t-m"></small></span><button type="button" class="b" data-paso="k" data-d="-1" aria-label="Orbital anterior">−</button><output id="v-k" class="peq">—</output><button type="button" class="b" data-paso="k" data-d="1" aria-label="Orbital siguiente">+</button></div>
+                <div class="qn"><span class="l"><i>Z</i> <small>carga nuclear</small></span><button type="button" class="b" data-paso="Z" data-d="-1" aria-label="Disminuir Z">−</button><output id="v-Z">1</output><button type="button" class="b" data-paso="Z" data-d="1" aria-label="Aumentar Z">+</button></div>
+            </div>
+            <div id="sec-atomo" hidden>
+                <p class="tit">Átomo</p>
+                <div class="elem">
+                    <button type="button" class="b" data-paso="el" data-d="-1" aria-label="Elemento anterior">◀</button>
+                    <label class="elem-c"><span id="el-sim">Fe</span><span id="el-nom">hierro · Z = 26</span><select id="el-sel" aria-label="Elemento"></select></label>
+                    <button type="button" class="b" data-paso="el" data-d="1" aria-label="Elemento siguiente">▶</button>
+                </div>
+                <div class="config" id="el-conf"></div>
+                <p class="tit sub">Orbitales ocupados <span class="chip amb">aproximado</span></p>
+                <div class="subs" id="subs" role="group" aria-label="Subnivel"></div>
+                <div class="fila"><span class="rot"><i>Z</i><sub>ef</sub></span>
+                    <div class="seg" role="group" aria-label="Método de Z efectiva"><button type="button" data-set="zef" data-val="slater">Slater</button><button type="button" data-set="zef" data-val="cr">Clementi-Raimondi</button></div></div>
+                <div class="qn"><span class="l">Orientación</span><button type="button" class="b" data-paso="ka" data-d="-1" aria-label="Orbital anterior">−</button><output id="v-ka" class="peq">—</output><button type="button" class="b" data-paso="ka" data-d="1" aria-label="Orbital siguiente">+</button></div>
+                <div class="fila"><span class="rot">Escala</span>
+                    <div class="seg" role="group" aria-label="Escala del visor"><button type="button" data-set="esc" data-val="orb" title="El orbital llena el visor">Orbital</button><button type="button" data-set="esc" data-val="atomo" title="El visor abarca el átomo entero">Átomo</button><button type="button" data-set="esc" data-val="h" title="La escala que tendría el mismo orbital en el hidrógeno">H</button></div></div>
+            </div>
+            <div class="sep"></div>
+            <p class="tit">Representación</p>
+            <div class="seg ancho" role="group" aria-label="Representación" id="seg-rep">
+                <button type="button" data-set="rep" data-val="iso">Isosuperficie</button>
+                <button type="button" data-set="rep" data-val="dens">Densidad</button>
+                <button type="button" data-set="rep" data-val="puntos">Puntos</button>
+            </div>
+            <div id="op-iso">
+                <div class="fila ap"><label for="sl-p">Probabilidad encerrada</label><b id="v-p">90 %</b></div>
+                <input type="range" id="sl-p" min="10" max="99" step="1" value="90">
+                <div class="nota solo-uni" id="v-iso"></div>
+            </div>
+            <div id="op-dens" hidden>
+                <div class="fila ap"><label for="sl-exp">Opacidad</label><b id="v-exp">media</b></div>
+                <input type="range" id="sl-exp" min="-10" max="10" step="1" value="0">
+            </div>
+            <div id="op-puntos" hidden>
+                <div class="fila ap"><label class="chk"><input type="checkbox" data-chk="acum"><span>Acumular posiciones</span></label><button type="button" class="btn mini" data-acc="reinicia">Reiniciar</button></div>
+                <div class="nota" id="v-pts"></div>
+            </div>
+            <div class="fila chks">
+                <label class="chk"><input type="checkbox" data-chk="fase"><span>Fase <small class="solo-uni">(signo de ψ)</small></span></label>
+                <label class="chk"><input type="checkbox" data-chk="ejes"><span>Ejes</span></label>
+                <label class="chk"><input type="checkbox" data-chk="nodos"><span>Nodos radiales</span></label>
+            </div>
+            <div class="fila"><span class="rot">Fondo</span>
+                <div class="seg" role="group" aria-label="Fondo del visor"><button type="button" data-set="fondo" data-val="oscuro">Oscuro</button><button type="button" data-set="fondo" data-val="blanco" title="Para figuras e impresión">Blanco</button></div></div>
+            <div class="sep"></div>
+            <p class="tit">Corte</p>
+            <div class="seg ancho" role="group" aria-label="Corte">
+                <button type="button" data-set="corte" data-val="no">Ninguno</button>
+                <button type="button" data-set="corte" data-val="mitad">Mitad</button>
+                <button type="button" data-set="corte" data-val="cuna">Cuña</button>
+            </div>
+            <div class="fila" id="op-corte">
+                <label class="chk"><input type="checkbox" data-chk="curvas"><span>Curvas de nivel</span></label>
+                <div class="seg" role="group" aria-label="Plano de corte"><button type="button" data-set="plano" data-val="xy">xy</button><button type="button" data-set="plano" data-val="xz">xz</button><button type="button" data-set="plano" data-val="yz">yz</button></div>
+            </div>
+        </section>
+
+        <!-- ── Visor ── -->
+        <section class="vis" id="vis" aria-label="Visor del orbital">
+            <canvas id="cv" tabindex="0" aria-label="Orbital en tres dimensiones. Arrastra o usa las flechas para girar; rueda o teclas más y menos para acercar."></canvas>
+            <svg id="ovs" aria-hidden="true"></svg>
+            <div class="vis-bot">
+                <button type="button" class="vb" data-acc="zoom-" aria-label="Alejar" title="Alejar">−</button>
+                <button type="button" class="vb" data-acc="zoom+" aria-label="Acercar" title="Acercar">+</button>
+                <button type="button" class="vb" data-acc="vista0" aria-label="Recolocar la vista" title="Recolocar la vista">⟲</button>
+                <button type="button" class="vb txt solo-proy" data-acc="controles">Controles</button>
+                <button type="button" class="vb txt solo-proy" data-acc="proy">Salir</button>
+            </div>
+            <div class="aviso" id="aviso-gl" hidden></div>
+            <div class="fps" id="fps" hidden></div>
+        </section>
+
+        <!-- ── Datos ── -->
+        <section class="pan der" id="der" aria-label="Datos del orbital"></section>
+    </main>
+</div>
+
+<dialog id="dlg-modelo" class="dlg">
+    <h2>Sobre el modelo</h2>
+    <div class="dlg-c">
+        <h3>Lo que es exacto</h3>
+        <p>En la vista <b>Orbital</b> se representa la solución analítica de la ecuación de Schrödinger para un solo electrón y un núcleo de carga <i>Z</i> (H, He⁺, Li²⁺…): ψ<sub><i>nlm</i></sub> = <i>R<sub>nl</sub></i>(<i>r</i>) · <i>Y<sub>lm</sub></i>(θ, φ). Es un modelo no relativista, con el núcleo fijo y sin espín-órbita. La función se evalúa en cada píxel con su fórmula; no hay mallas ni datos precalculados.</p>
+        <p>Se usan los <b>orbitales reales</b> (p<sub>x</sub>, d<sub>xy</sub>…), combinaciones lineales de los armónicos esféricos con +<i>m</i> y −<i>m</i>. La energía solo depende de <i>n</i>: <i>E<sub>n</sub></i> = −13,6057 eV · <i>Z</i>² / <i>n</i>².</p>
+        <h3>Lo que es aproximado</h3>
+        <p>En la vista <b>Átomo</b> cada electrón se describe con un orbital de tipo Slater (STO): la misma parte angular que en el hidrógeno y una parte radial <i>R</i> ∝ <i>r</i><sup><i>n</i>*−1</sup> · e<sup>−<i>Z</i><sub>ef</sub><i>r</i> / (<i>n</i>* <i>a</i>₀)</sup>, donde la carga efectiva <i>Z</i><sub>ef</sub> resume el apantallamiento de los demás electrones. Es una aproximación de un electrón: reproduce bien los tamaños y la estructura de capas, pero un STO no tiene nodos radiales y no es la solución de un cálculo Hartree-Fock. Son las funciones para las que se definieron las dos tablas de <i>Z</i><sub>ef</sub>; por eso el máximo del orbital más externo coincide con el radio atómico calculado.</p>
+        <ul>
+            <li><b>Slater:</b> reglas empíricas de J. C. Slater, <i>Phys. Rev.</i> <b>36</b>, 57 (1930), con <i>n</i>* = 1; 2; 3; 3,7.</li>
+            <li><b>Clementi-Raimondi:</b> cargas efectivas de cálculos SCF, E. Clementi y D. L. Raimondi, <i>J. Chem. Phys.</i> <b>38</b>, 2686 (1963), con <i>n</i>* = <i>n</i>.</li>
+            <li><b>Radio atómico:</b> calculado, E. Clementi, D. L. Raimondi y W. P. Reinhardt, <i>J. Chem. Phys.</i> <b>47</b>, 1300 (1967).</li>
+        </ul>
+        <h3>Cómo leer cada representación</h3>
+        <ul>
+            <li><b>Isosuperficie:</b> superficie de |ψ| constante que encierra la probabilidad indicada (90 % por defecto). El color es el signo de ψ.</li>
+            <li><b>Densidad:</b> |ψ|² integrada a lo largo de la línea de visión.</li>
+            <li><b>Puntos:</b> cada punto es una posición sorteada con probabilidad |ψ|² en el momento en que aparece, como una medida de la posición del electrón. No es una trayectoria.</li>
+            <li><b>Corte:</b> mapa de ψ sobre el plano. Entre dos curvas de nivel consecutivas |ψ| cambia en un factor 2; las líneas oscuras son nodos.</li>
+        </ul>
+        <p class="nota">Constantes: <i>a</i>₀ = 52,9177 pm y Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitales atómicos</i> [simulación interactiva]. SimulaCiencia. https://simulaciencia.es</p>
+    </div>
+    <form method="dialog"><button class="btn pri">Cerrar</button></form>
+</dialog>
+<dialog id="dlg-graf" class="dlg ancho">
+    <h2 id="graf-tit">Gráfica</h2>
+    <div class="dlg-c" id="graf-c"></div>
+    <form method="dialog"><button class="btn pri">Cerrar</button></form>
+</dialog>
+<div class="tostada" id="tostada" role="status" aria-live="polite" hidden></div>
+
+<script src="js/vendor/katex/katex.min.js"></script>
+<script src="js/fisica.js?v=1"></script>
+<script src="js/motor.js?v=1"></script>
+<script src="js/graficas.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
