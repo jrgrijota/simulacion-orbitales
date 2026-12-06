@@ -34,6 +34,9 @@ const ORB = {
         { sub: 'y(3x²−y²)', tex: 'y(3x^2-y^2)', m: 3, f: (x, y) => Math.sqrt(5 / 8) * y * (3 * x * x - y * y), nodos: '3 · planos que contienen el eje z', Y: '\\sqrt{\\frac{35}{32\\pi}}\\,\\frac{y(3x^2-y^2)}{r^3}' },
     ],
 };
+// k = −1: el subnivel completo (los 2l+1 orbitales a la vez). La suma de sus densidades es esférica
+// (teorema de Unsöld): Σ|Y_lm|² = (2l+1)/4π. Se representa √(Σ|ψ|²), que no tiene signo.
+[1, 2, 3].forEach(l => { ORB[l][-1] = { sub: '', tex: '', m: '—', todos: true, f: (x, y, z) => Math.pow(x * x + y * y + z * z, l / 2), nodos: 'ninguno (suma esférica)', Y: `\\sum_{m}\\,|Y_{${l}m}|^2 = \\frac{${2 * l + 1}}{4\\pi}` }; });
 const nombreOrb = (n, l, k) => n + LETRA_L[l] + (ORB[l][k].sub ? '<sub>' + ORB[l][k].sub + '</sub>' : '');
 const nombreOrbTxt = (n, l, k) => n + LETRA_L[l] + (ORB[l][k].sub ? '(' + ORB[l][k].sub + ')' : '');
 

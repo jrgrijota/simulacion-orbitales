@@ -14,6 +14,7 @@ out vec4 o;
 float lag(int k,float a,float x){ if(k==0) return 1.; float L0=1.,L1=1.+a-x; for(int j=1;j<k;j++){ float L2=((float(2*j+1)+a-x)*L1-(float(j)+a)*L0)/float(j+1); L0=L1; L1=L2; } return L1; }
 float ang(vec3 p){ float x=p.x,y=p.y,z=p.z,r2=dot(p,p);
   if(uL==0) return 1.;
+  if(uK<0) return pow(r2,float(uL)*.5);   // subnivel completo: la suma de los 2l+1 orbitales es esférica
   if(uL==1) return uK==0?x:uK==1?y:z;
   if(uL==2){ if(uK==0) return 1.7320508*x*y; if(uK==1) return 1.7320508*x*z; if(uK==2) return 1.7320508*y*z; if(uK==3) return .8660254*(x*x-y*y); return (3.*z*z-r2)*.5; }
   if(uK==0) return z*(5.*z*z-3.*r2)*.5; if(uK==1) return .6123724*x*(5.*z*z-r2); if(uK==2) return .6123724*y*(5.*z*z-r2);
