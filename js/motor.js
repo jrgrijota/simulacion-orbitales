@@ -9,16 +9,18 @@ const FRAG_VOL = `#version 300 es
 precision highp float;
 uniform vec2 uRes; uniform vec3 uR,uU,uF,uCutN,uCutN2;
 uniform float uView,uRb,uIso,uMx,uZ,uCut,uPhase,uLight,uExp,uCur,uNu,uRef;
-uniform int uN,uL,uK,uMode,uNS;
+uniform int uN,uL,uK,uMode,uNS,uTodos; uniform float uIsoK[7];
 out vec4 o;
 float lag(int k,float a,float x){ if(k==0) return 1.; float L0=1.,L1=1.+a-x; for(int j=1;j<k;j++){ float L2=((float(2*j+1)+a-x)*L1-(float(j)+a)*L0)/float(j+1); L0=L1; L1=L2; } return L1; }
-float ang(vec3 p){ float x=p.x,y=p.y,z=p.z,r2=dot(p,p);
+float angK(vec3 p,int uK){ float x=p.x,y=p.y,z=p.z,r2=dot(p,p);
   if(uL==0) return 1.;
   if(uK<0) return pow(r2,float(uL)*.5);   // subnivel completo: la suma de los 2l+1 orbitales es esférica
   if(uL==1) return uK==0?x:uK==1?y:z;
   if(uL==2){ if(uK==0) return 1.7320508*x*y; if(uK==1) return 1.7320508*x*z; if(uK==2) return 1.7320508*y*z; if(uK==3) return .8660254*(x*x-y*y); return (3.*z*z-r2)*.5; }
   if(uK==0) return z*(5.*z*z-3.*r2)*.5; if(uK==1) return .6123724*x*(5.*z*z-r2); if(uK==2) return .6123724*y*(5.*z*z-r2);
   if(uK==3) return 3.8729833*x*y*z; if(uK==4) return 1.9364917*z*(x*x-y*y); if(uK==5) return .7905694*x*(x*x-3.*y*y); return .7905694*y*(3.*x*x-y*y); }
+// Todas las orientaciones a la vez: gana el orbital con mayor |ψ| respecto a su isovalor (unión de las isosuperficies)
+float ang(vec3 p){ if(uTodos==0) return angK(p,uK); float m=0.; for(int k=0;k<2*uL+1;k++){ float a=angK(p,k)*uIsoK[k]; if(abs(a)>abs(m)) m=a; } return m; }
 float psi(vec3 p){
   if(uNu>0.){ float q=2.*uZ/uNu, rho=q*length(p), e=uNu-1.-float(uL); return exp(-rho*.5)*(e<1e-4?1.:pow(max(rho,1e-9),e))*ang(p*q); }   // orbital de tipo Slater
   float q=2.*uZ/float(uN), rho=q*length(p); return exp(-rho*.5)*lag(uN-uL-1,float(2*uL+1),rho)*ang(p*q); }
@@ -150,7 +152,7 @@ function crearMotor(cv) {
         pintaVolumen(u) {
             this.limpia(); gl.disable(gl.BLEND); gl.useProgram(PV.p); gl.bindVertexArray(vaoV); comunes(PV, u);
             gl.uniform1f(PV.U('uIso'), u.iso); gl.uniform1f(PV.U('uMx'), u.mx); gl.uniform1f(PV.U('uZ'), u.Z); gl.uniform1f(PV.U('uNu'), u.nu || 0); gl.uniform1f(PV.U('uRef'), u.ref); gl.uniform1f(PV.U('uExp'), u.exp || 1); gl.uniform1f(PV.U('uCur'), u.cur ? 1 : 0);
-            gl.uniform1i(PV.U('uN'), u.n); gl.uniform1i(PV.U('uL'), u.l); gl.uniform1i(PV.U('uK'), u.k); gl.uniform1i(PV.U('uMode'), u.modo); gl.uniform1i(PV.U('uNS'), u.ns);
+            gl.uniform1i(PV.U('uN'), u.n); gl.uniform1i(PV.U('uL'), u.l); gl.uniform1i(PV.U('uK'), u.k); gl.uniform1i(PV.U('uMode'), u.modo); gl.uniform1i(PV.U('uNS'), u.ns); gl.uniform1i(PV.U('uTodos'), u.isoK ? 1 : 0); gl.uniform1fv(PV.U('uIsoK'), u.isoK || [1, 1, 1, 1, 1, 1, 1]);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
         },
         espera() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _px); },

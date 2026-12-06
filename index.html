@@ -8,7 +8,7 @@
     <meta name="description" content="Visor de orbitales atómicos para Bachillerato y universidad: isosuperficies con fase, densidad de probabilidad, nube de puntos, cortes con curvas de nivel, parte radial con nodos y radios, y carga nuclear efectiva en átomos de H a Kr.">
     <link rel="canonical" id="canonical" href="https://simulaciencia.es/simulaciones/orbitales/">
     <link rel="stylesheet" href="js/vendor/katex/katex.min.css">
-    <link rel="stylesheet" href="css/estilo.css?v=2">
+    <link rel="stylesheet" href="css/estilo.css?v=3">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <script src="js/estadisticas.js" data-sim="sim-orbitales"></script>
 </head>
@@ -150,7 +150,7 @@
             <li><b>Isosuperficie:</b> superficie de |ψ| constante que encierra la probabilidad indicada (90 % por defecto). El color es el signo de ψ.</li>
             <li><b>Densidad:</b> |ψ|² integrada a lo largo de la línea de visión.</li>
             <li><b>Puntos:</b> cada punto es una posición sorteada con probabilidad |ψ|² en el momento en que aparece, como una medida de la posición del electrón. No es una trayectoria.</li>
-            <li><b>Todos los orbitales:</b> en la orientación, «todos» muestra el subnivel completo. La suma de las densidades de sus 2<i>l</i>+1 orbitales es esférica (teorema de Unsöld); no tiene signo.</li>
+            <li><b>Todos los orbitales:</b> en la orientación, «todos» superpone las 2<i>l</i>+1 orientaciones del subnivel, como si estuviera lleno: sus isosuperficies a la vez, o puntos de todas ellas. En Densidad se suma |ψ|² de todas, que es exactamente esférica (teorema de Unsöld) y no tiene signo.</li>
             <li><b>Corte:</b> mapa de ψ sobre el plano. Entre dos curvas de nivel consecutivas |ψ| cambia en un factor 2; las líneas oscuras son nodos.</li>
         </ul>
         <p class="nota">Constantes: <i>a</i>₀ = 52,9177 pm y Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitales atómicos</i> [simulación interactiva]. SimulaCiencia. https://simulaciencia.es</p>
@@ -165,9 +165,9 @@
 <div class="tostada" id="tostada" role="status" aria-live="polite" hidden></div>
 
 <script src="js/vendor/katex/katex.min.js"></script>
-<script src="js/fisica.js?v=2"></script>
-<script src="js/motor.js?v=2"></script>
-<script src="js/graficas.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/fisica.js?v=3"></script>
+<script src="js/motor.js?v=3"></script>
+<script src="js/graficas.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

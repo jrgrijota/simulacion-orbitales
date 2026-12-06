@@ -74,8 +74,11 @@ function escalaFina() { const dpr = window.devicePixelRatio || 1; let e = Math.m
 function tam(esc) { const w = Math.max(2, Math.round(V.w * esc)), h = Math.max(2, Math.round(V.h * esc)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return esc; }
 function uniformes() {
     const E = encuadre(), B = baseCamara(S.yaw, S.pitch), [n1, n2] = normalesCorte(), o = E.o;
-    const isoU = E.M.iso(S.p / 100), Rm = S.rep === 'iso' && S.corte === 'no' ? Math.min(E.Rb, radioIso(o, isoU) / o.Z * 1.03) : E.Rb;
-    return { E, B, u: { R: B.R, U: B.U, F: B.F, view: E.view, Rb: Rm, iso: isoU, ref: E.M.iso(0.8), mx: E.M.mx, Z: o.Z, nu: o.nu, n: o.n, l: o.l, k: o.k, modo: S.rep === 'dens' ? 1 : 0, fase: S.fase && o.k >= 0, claro: S.fondo === 'blanco', cut: S.corte !== 'no', cutN: n1, cutN2: n2, cur: S.curvas, exp: Math.pow(2, S.exp / 5) } };
+    // «todos» en isosuperficie: se superponen las isosuperficies de las 2l+1 orientaciones, cada una con su isovalor
+    const union = o.k < 0 && S.rep === 'iso', Ms = union ? ORB[o.l].map((_, k) => medidas(Object.assign({}, o, { k }))) : null, M0 = union ? Ms[0] : E.M;
+    const isoU = M0.iso(S.p / 100), Rm = S.rep === 'iso' && S.corte === 'no' && !union ? Math.min(E.Rb, radioIso(o, isoU) / o.Z * 1.03) : E.Rb;
+    const isoK = union ? [0, 1, 2, 3, 4, 5, 6].map(k => Ms[k] ? isoU / Ms[k].iso(S.p / 100) : 1) : null;
+    return { E, B, u: { R: B.R, U: B.U, F: B.F, view: E.view, Rb: Rm, iso: isoU, ref: M0.iso(0.8), mx: M0.mx, isoK, Z: o.Z, nu: o.nu, n: o.n, l: o.l, k: union ? 0 : o.k, modo: S.rep === 'dens' ? 1 : 0, fase: S.fase && !(o.k < 0 && S.rep === 'dens'), claro: S.fondo === 'blanco', cut: S.corte !== 'no', cutN: n1, cutN2: n2, cur: S.curvas, exp: Math.pow(2, S.exp / 5) } };
 }
 function pintaVolumen(fino, escFija) {
     const { u } = uniformes(), t0 = performance.now();
@@ -92,8 +95,8 @@ const PT = { cap: 0, cab: 0, n: 0, total: 0, firma: '', t0: 0, tAnt: 0, resto: 0
 const VIDA = 7;
 function capacidad() { if (!motor.webgl) return S.acum ? 14000 : 5000; return S.acum ? (MOVIL ? 120000 : 320000) : (MOVIL ? 26000 : 72000); }
 function sorteaLote(o, cuantos, t, repartidos) {
-    const d = PT.tmp, p = PT.p;
-    for (let i = 0; i < cuantos; i++) { sorteoOrbital(o, Math.random, p); const j = i * 5; d[j] = p[0] / o.Z; d[j + 1] = p[1] / o.Z; d[j + 2] = p[2] / o.Z; d[j + 3] = repartidos ? t - Math.random() * VIDA : t; d[j + 4] = p[3]; }
+    const d = PT.tmp, p = PT.p, os = o.k < 0 ? ORB[o.l].map((_, k) => Object.assign({}, o, { k })) : null;   // «todos»: cada punto, de una orientación al azar
+    for (let i = 0; i < cuantos; i++) { sorteoOrbital(os ? os[Math.floor(Math.random() * os.length)] : o, Math.random, p); const j = i * 5; d[j] = p[0] / o.Z; d[j + 1] = p[1] / o.Z; d[j + 2] = p[2] / o.Z; d[j + 3] = repartidos ? t - Math.random() * VIDA : t; d[j + 4] = p[3]; }
 }
 function escribe(cuantos) {   // escribe PT.tmp en la memoria circular, a partir de la cabeza
     let hecho = 0;
@@ -169,7 +172,7 @@ function overlaySVG(exporta) {
     s += `<text x="18" y="${y1}" font-size="${ft}" font-weight="700" fill="${fuerte}">${quien}${nombreSVG(o)}<tspan font-weight="400" font-size="${proy ? 22 : fs}" fill="${tinta}">${todos} · ${donde}${estrecho ? '' : ' · ' + rep + corte}</tspan></text>`;
     if (estrecho) s += `<text x="18" y="${y1 + salto}" font-size="${fs}" fill="${tinta}">${rep}${corte}</text>`;
     // leyenda de fase
-    if (S.fase && o.k >= 0) { const ancla = w < 700 || proy, yl = y1 + (ancla ? salto * (estrecho ? 2 : 1) : 0);
+    if (S.fase && !(o.k < 0 && S.rep === 'dens')) { const ancla = w < 700 || proy, yl = y1 + (ancla ? salto * (estrecho ? 2 : 1) : 0);
         const cp = claro ? '#d1540f' : '#e36a26', cn = claro ? '#1a5cad' : '#3a84d8', x0 = ancla ? 18 : w - 18 - (fs * 9.4);
         s += `<g font-size="${fs}" fill="${tinta}"><circle cx="${x0 + 6}" cy="${yl - 5}" r="6" fill="${cp}"/><text x="${x0 + 18}" y="${yl}">ψ &gt; 0</text><circle cx="${x0 + fs * 5 + 6}" cy="${yl - 5}" r="6" fill="${cn}"/><text x="${x0 + fs * 5 + 18}" y="${yl}">ψ &lt; 0</text></g>`; }
     if (!T.arrastrado && !exporta && !proy && h > 300 && w >= 560) s += `<text x="18" y="${yb - 22}" font-size="${fs}" fill="${tinta}" opacity=".85">${MOVIL ? 'Arrastra para girar · pellizca para acercar' : 'Arrastra para girar · rueda para acercar'}</text>`;
@@ -203,7 +206,7 @@ function renderDer() {
           <tr class="solo-uni"><td>Radio medio ⟨r⟩</td><td>${a0pm(rad.rMedio / Z)}</td></tr>
           <tr class="solo-uni"><td>${o.k < 0 ? 'Orbitales · degeneración' : '|<i>m</i>| · degeneración'}</td><td>${o.k < 0 ? 2 * o.l + 1 : ORB[o.l][o.k].m} · ${o.n * o.n} orbitales con E<sub>${o.n}</sub></td></tr>
         </table>`;
-        h += `<ul class="leer solo-bach">${S.rep === 'iso' ? `<li>La superficie encierra el <b>${S.p} %</b> de la probabilidad de encontrar al electrón.</li>` : S.rep === 'dens' ? '<li>Cuanto <b>más intenso</b> es el color, más probable es encontrar ahí al electrón.</li>' : '<li>Cada punto es <b>una posición posible</b> del electrón, sorteada en el momento. No es una trayectoria.</li>'}${o.k < 0 ? `<li>Los ${2 * o.l + 1} orbitales ${LETRA_L[o.l]} juntos reparten la probabilidad por igual en todas las direcciones: el subnivel completo es <b>esférico</b>.</li>` : '<li>El color indica el <b>signo de ψ</b> (la fase), no la carga.</li>'}${nr + o.l ? '<li>En un <b>nodo</b> la probabilidad es cero.</li>' : ''}</ul>`;
+        h += `<ul class="leer solo-bach">${S.rep === 'iso' ? `<li>La superficie encierra el <b>${S.p} %</b> de la probabilidad de encontrar al electrón.</li>` : S.rep === 'dens' ? '<li>Cuanto <b>más intenso</b> es el color, más probable es encontrar ahí al electrón.</li>' : '<li>Cada punto es <b>una posición posible</b> del electrón, sorteada en el momento. No es una trayectoria.</li>'}${o.k < 0 ? `<li>Los ${2 * o.l + 1} orbitales ${LETRA_L[o.l]} a la vez, como en un subnivel lleno. Sumadas, sus densidades son <b>iguales en todas las direcciones</b>: compruébalo en Densidad.</li><li>El color indica el <b>signo de ψ</b> de cada orbital.</li>` : '<li>El color indica el <b>signo de ψ</b> (la fase), no la carga.</li>'}${nr + o.l ? '<li>En un <b>nodo</b> la probabilidad es cero.</li>' : ''}</ul>`;
         der.innerHTML = h;
         const marcasN = rad.nodos.map(r => ({ x: r / Z, col: '#14212d', nodo: 1 }));
         GRAF.gR = { tit: `R(r) del ${nombreOrbTxt(o.n, o.l, o.k)} · ${especie(Z)}`, xm, curvas: [{ f: R, col: '#1a5cad', lw: 2.2 }], marcas: marcasN, lee: leeR(o), alPasar, h: 104, aria: 'Función de onda radial' };
@@ -251,7 +254,7 @@ function sincroniza() {
     $('#sec-orbital').hidden = atomo; $('#sec-atomo').hidden = !atomo;
     // Orbital
     $('#nom-orb').innerHTML = nombreOrb(S.n, S.l, S.k);
-    $('#chip-orb').textContent = especie(S.Z) + ' · exacto'; { const cf = $('[data-chk="fase"]'); cf.disabled = o.k < 0; cf.parentElement.style.opacity = o.k < 0 ? .5 : 1; cf.parentElement.title = o.k < 0 ? 'La suma de densidades no tiene signo' : ''; } $('#chip-orb').title = 'Solución analítica para un solo electrón';
+    $('#chip-orb').textContent = especie(S.Z) + ' · exacto'; { const cf = $('[data-chk="fase"]'); const sf = o.k < 0 && S.rep === 'dens'; cf.disabled = sf; cf.parentElement.style.opacity = sf ? .5 : 1; cf.parentElement.title = sf ? 'La suma de densidades no tiene signo' : ''; } $('#chip-orb').title = 'Solución analítica para un solo electrón';
     $('.t-n').textContent = uni ? 'principal' : 'nivel'; $('.t-l').textContent = uni ? 'secundario' : 'forma'; $('.t-m').textContent = uni ? 'real' : 'orientación';
     $('#v-n').textContent = S.n; $('#v-l').textContent = S.l + ' · ' + LETRA_L[S.l]; $('#v-k').textContent = S.k < 0 ? 'todos' : ORB[S.l][S.k].sub || '—'; $('#v-Z').textContent = S.Z;
     const lim = { n: [1, 6], l: [0, Math.min(S.n - 1, 3)], k: [0, 2 * S.l], Z: [1, 10], el: [1, 36], ka: [0, 2 * o.l] };
@@ -269,7 +272,7 @@ function sincroniza() {
     $$('#seg-rep button').forEach(b => { b.disabled = sinGL && b.dataset.val !== 'puntos'; });
     $('#op-iso').hidden = S.rep !== 'iso'; $('#op-dens').hidden = S.rep !== 'dens'; $('#op-puntos').hidden = S.rep !== 'puntos';
     $('#sl-p').value = S.p; $('#v-p').textContent = S.p + ' %'; $('#sl-exp').value = S.exp; $('#v-exp').textContent = S.exp < -3 ? 'baja' : S.exp > 3 ? 'alta' : 'media';
-    $('#v-iso').innerHTML = `${o.k < 0 ? '√(Σ|ψ|²)' : '|ψ|'} = ${cientifica(medidas(o).iso(S.p / 100) * normaPsi(o), 3)} a₀<sup>−3/2</sup>`;
+    $('#v-iso').innerHTML = o.k < 0 ? 'Cada orientación, con su propia superficie.' : `|ψ| = ${cientifica(medidas(o).iso(S.p / 100) * normaPsi(o), 3)} a₀<sup>−3/2</sup>`;
     if (!S.acum) $('#v-pts').textContent = MOV_RED ? 'Cada punto es una posición sorteada con |ψ|².' : 'Cada destello es una posición sorteada con |ψ|² en ese instante.';
     $('#op-corte').hidden = S.corte === 'no';
     const sinNodos = atomo || radial(o).nodos.length === 0, cn = $('[data-chk="nodos"]'); cn.disabled = sinNodos; cn.parentElement.style.opacity = sinNodos ? .5 : 1; cn.parentElement.title = sinNodos ? (atomo ? 'Los orbitales de tipo Slater no tienen nodos radiales' : 'Este orbital no tiene nodos radiales') : '';
@@ -350,7 +353,7 @@ document.addEventListener('click', (ev) => {
     else if (b.dataset.acc && ACC[b.dataset.acc]) ACC[b.dataset.acc]();
 });
 document.addEventListener('change', (ev) => { const c = ev.target; if (c.dataset && c.dataset.chk) { S[c.dataset.chk] = c.checked; sincroniza(); } else if (c.id === 'el-sel') { S.el = +c.value; S.zoom = 1; S.sub = ''; sincroniza(); } });
-$('#sl-p').addEventListener('input', (ev) => { S.p = +ev.target.value; $('#v-p').textContent = S.p + ' %'; $('#v-iso').innerHTML = `|ψ| = ${cientifica(medidas(orb()).iso(S.p / 100) * normaPsi(orb()), 3)} a₀<sup>−3/2</sup>`; cambiaVista(); });
+$('#sl-p').addEventListener('input', (ev) => { S.p = +ev.target.value; $('#v-p').textContent = S.p + ' %'; if (orb().k >= 0) $('#v-iso').innerHTML = `|ψ| = ${cientifica(medidas(orb()).iso(S.p / 100) * normaPsi(orb()), 3)} a₀<sup>−3/2</sup>`; cambiaVista(); });
 $('#sl-p').addEventListener('change', sincroniza);
 $('#sl-exp').addEventListener('input', (ev) => { S.exp = +ev.target.value; $('#v-exp').textContent = S.exp < -3 ? 'baja' : S.exp > 3 ? 'alta' : 'media'; cambiaVista(); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('proy') && !document.fullscreenElement) proyeccion(false); });
