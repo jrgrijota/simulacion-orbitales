@@ -131,5 +131,8 @@ window.I18N_GL = {
     "modelo-9": "<b>Puntos:</b> cada punto é unha posición sorteada con probabilidade |ψ|² no momento en que aparece, como unha medida da posición do electrón. Non é unha traxectoria.",
     "modelo-10": "<b>Todos os orbitais:</b> na orientación, «todos» superpón as 2<i>l</i>+1 orientacións do subnivel, coma se estivese cheo: as súas isosuperficies á vez, ou puntos de todas elas. En Densidade súmase |ψ|² de todas, que é exactamente esférica (teorema de Unsöld) e non ten signo.",
     "modelo-11": "<b>Corte:</b> mapa de ψ sobre o plano. Entre dúas curvas de nivel consecutivas |ψ| cambia nun factor 2; as liñas escuras son nós.",
-    "modelo-12": "Constantes: <i>a</i>₀ = 52,9177 pm e Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitais atómicos</i> [simulación interactiva]. SimulaCiencia. https://simulaciencia.es"
+    "modelo-12": "Constantes: <i>a</i>₀ = 52,9177 pm e Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitais atómicos</i> [simulación interactiva]. SimulaCiencia. https://simulaciencia.es",
+    "radio atómico": "raio atómico",
+    "Radio medio": "Raio medio",
+    "Radio atómico calculado": "Raio atómico calculado"
 };
