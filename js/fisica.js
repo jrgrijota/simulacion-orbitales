@@ -213,9 +213,13 @@ function distribucionAtomo(Z, metodo) {
 }
 
 // ── Formato ──
-const coma = (x, d) => x.toFixed(d).replace('.', ',').replace('-', '−');
+// Idioma: tr() traduce un texto en español (js/i18n.js); DEC es el separador decimal; miles() agrupa cifras
+const tr = (s, v) => window.i18n ? window.i18n.t(s, v) : s;
+const LANG = window.i18n ? window.i18n.lang : 'es', DEC = LANG === 'en' ? '.' : ',';
+const miles = (n) => n.toLocaleString({ es: 'es-ES', en: 'en-GB', ca: 'ca-ES', eu: 'eu-ES', gl: 'gl-ES' }[LANG]);
+const coma = (x, d) => x.toFixed(d).replace('.', DEC).replace('-', '−');
 function cifras(x, c = 3) { if (x === 0) return '0'; const d = Math.max(0, c - 1 - Math.floor(Math.log10(Math.abs(x)))); return coma(x, Math.min(d, 6)); }
 const SUPER = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
-function cientifica(x, c = 2) { if (!x) return '0'; const e = Math.floor(Math.log10(Math.abs(x))); if (e >= -1 && e <= 2) return cifras(x, c); return coma(x / Math.pow(10, e), c - 1) + ' · 10' + String(e).split('').map(ch => SUPER[ch]).join(''); }
+function cientifica(x, c = 2) { if (!x) return '0'; const e = Math.floor(Math.log10(Math.abs(x))); if (e >= -1 && e <= 2) return cifras(x, c); let m = +(x / Math.pow(10, e)).toFixed(c - 1), ex = e; if (Math.abs(m) >= 10) { m /= 10; ex++; } return coma(m, c - 1) + ' · 10' + String(ex).split('').map(ch => SUPER[ch]).join(''); }
 // Especie de un electrón con carga nuclear Z: H, He⁺, Li²⁺…
-const especie = (Z) => ELEM[Z - 1][0] + (Z === 1 ? '' : (Z === 2 ? '' : SUPER[Z - 1]) + '⁺');
+const especie = (Z) => ELEM[Z - 1][0] + (Z === 1 ? '' : (Z === 2 ? '' : String(Z - 1).split('').map(ch => SUPER[ch]).join('')) + '⁺');

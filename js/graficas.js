@@ -12,7 +12,7 @@ function montaGrafica(cont, o) {
     if (hi === 0 && lo === 0) hi = 1;
     const pad = (hi - lo) * 0.08; hi += pad; if (lo < 0) lo -= pad;
     const Y = (y) => T + H - (y - lo) / (hi - lo) * H;
-    let g = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${o.aria || 'Gráfica'}" font-size="${fs}">`;
+    let g = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${o.aria || tr('Gráfica')}" font-size="${fs}">`;
     // rejilla y ejes
     const pasoX = o.log ? 0 : pasoBonito(o.xm, o.w > 500 ? 10 : 4);
     const tx = []; if (o.log) { for (let e = Math.ceil(Math.log10(o.x0) - 1e-9); Math.pow(10, e) <= o.xm * 1.0001; e++) tx.push(Math.pow(10, e)); } else for (let x = 0; x <= o.xm * 1.0001; x += pasoX) tx.push(x);
