@@ -217,5 +217,7 @@ window.I18N_EU = {
     "modelo-9": "<b>Puntuak:</b> puntu bakoitza |ψ|² probabilitatearekin zozketatutako posizio bat da, agertzen den unean, elektroiaren posizioaren neurketa bat balitz bezala. Ez da ibilbide bat.",
     "modelo-10": "<b>Orbital guztiak:</b> orientazioan, «denak» aukerak azpimailaren 2<i>l</i>+1 orientazioak gainjartzen ditu, beteta balego bezala: haien isogainazalak aldi berean, edo guztien puntuak. Dentsitatean guztien |ψ|² batzen da, zeina guztiz esferikoa baita (Unsölden teorema) eta zeinurik ez baitu.",
     "modelo-11": "<b>Ebakidura:</b> ψ-ren mapa planoan. Segidako bi sestra-kurbaren artean |ψ| 2 faktorez aldatzen da; lerro ilunak nodoak dira.",
-    "modelo-12": "Konstanteak: <i>a</i>₀ = 52,9177 pm eta Ry = 13,6057 eV (CODATA 2018). Aipua: Grijota, J. R. (2026). <i>Orbital atomikoak</i> [simulazio interaktiboa]. SimulaCiencia. https://simulaciencia.es"
+    "modelo-12": "Konstanteak: <i>a</i>₀ = 52,9177 pm eta Ry = 13,6057 eV (CODATA 2018). Aipua: Grijota, J. R. (2026). <i>Orbital atomikoak</i> [simulazio interaktiboa]. SimulaCiencia. https://simulaciencia.es",
+    "Desliza a los lados para girar": "Irristatu alboetara biratzeko",
+    "Dos dedos: inclinar y acercar": "Bi hatz: makurtu eta hurbildu"
 };

@@ -3,6 +3,9 @@
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const Q = new URLSearchParams(location.search);
 const MOVIL = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+// Móvil en una columna: el visor deja pasar el desplazamiento vertical de la página (un dedo gira solo a los lados; dos dedos inclinan y acercan)
+const COLUMNA = matchMedia('(pointer: coarse) and (max-width: 760px)');
+const enColumna = () => COLUMNA.matches && !document.body.classList.contains('proy');
 const MOV_RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ── Estado (todo lo que distingue una vista de otra viaja en el enlace) ──
@@ -183,7 +186,8 @@ function overlaySVG(exporta) {
     if (S.fase && !(o.k < 0 && S.rep === 'dens')) { const largo = (quien + nombreOrbTxt(o.n, o.l, o.k) + todos + ' · Zef = 0,00 · ' + rep + corte).length * fs * 0.56 + 40, ancla = w < 700 || proy || largo > w - 18 - fs * 9.4, yl = y1 + (ancla ? salto * (estrecho ? 2 : 1) : 0);
         const cp = claro ? '#d1540f' : '#e36a26', cn = claro ? '#1a5cad' : '#3a84d8', x0 = ancla ? 18 : w - 18 - (fs * 9.4);
         s += `<g font-size="${fs}" fill="${tinta}"><circle cx="${x0 + 6}" cy="${yl - 5}" r="6" fill="${cp}"/><text x="${x0 + 18}" y="${yl}">ψ &gt; 0</text><circle cx="${x0 + fs * 5 + 6}" cy="${yl - 5}" r="6" fill="${cn}"/><text x="${x0 + fs * 5 + 18}" y="${yl}">ψ &lt; 0</text></g>`; }
-    if (!T.arrastrado && !exporta && !proy && h > 300 && w >= 560) s += `<text x="18" y="${yb - 22}" font-size="${fs}" fill="${tinta}" opacity=".85">${MOVIL ? tr('Arrastra para girar · pellizca para acercar') : tr('Arrastra para girar · rueda para acercar')}</text>`;
+    if (!T.arrastrado && !exporta && !proy && enColumna()) s += `<text x="18" y="${yb - 44}" font-size="${fs}" fill="${tinta}" opacity=".85">${tr('Desliza a los lados para girar')}</text><text x="18" y="${yb - 22}" font-size="${fs}" fill="${tinta}" opacity=".85">${tr('Dos dedos: inclinar y acercar')}</text>`;
+    else if (!T.arrastrado && !exporta && !proy && h > 300 && w >= 560) s += `<text x="18" y="${yb - 22}" font-size="${fs}" fill="${tinta}" opacity=".85">${MOVIL ? tr('Arrastra para girar · pellizca para acercar') : tr('Arrastra para girar · rueda para acercar')}</text>`;
     if (exporta) s += `<text x="${w - 18}" y="${h - 19}" font-size="${fs}" fill="${tinta}" text-anchor="end">SimulaCiencia · simulaciencia.es</text>`;
     return `<g font-family="${F}">${s}</g>`;
 }
@@ -368,15 +372,19 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && docume
 $$('dialog').forEach(d => d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); }));
 
 // ── Girar, acercar ──
-const DEDOS = new Map(); let pellizco = 0;
-cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); DEDOS.set(ev.pointerId, [ev.clientX, ev.clientY]); pellizco = 0; });
+const DEDOS = new Map(); let pellizco = 0, medioY = null;
+cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); DEDOS.set(ev.pointerId, [ev.clientX, ev.clientY]); pellizco = 0; medioY = null; });
 cv.addEventListener('pointermove', (ev) => {
     const a = DEDOS.get(ev.pointerId); if (!a) return;
     const dx = ev.clientX - a[0], dy = ev.clientY - a[1]; DEDOS.set(ev.pointerId, [ev.clientX, ev.clientY]);
-    if (DEDOS.size === 1) { S.yaw -= dx * 0.0085; S.pitch = Math.min(1.45, Math.max(-1.45, S.pitch + dy * 0.0085)); T.arrastrado = true; cambiaVista(); }
-    else if (DEDOS.size === 2) { const [p, q] = [...DEDOS.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (pellizco) { S.zoom = Math.min(8, Math.max(0.35, S.zoom * d / pellizco)); cambiaVista(); } pellizco = d; }
+    if (DEDOS.size === 1) { S.yaw -= dx * 0.0085; if (!enColumna()) S.pitch = Math.min(1.45, Math.max(-1.45, S.pitch + dy * 0.0085)); T.arrastrado = true; cambiaVista(); }
+    else if (DEDOS.size === 2) {
+        const [p, q] = [...DEDOS.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]), my = (p[1] + q[1]) / 2;
+        if (pellizco) { S.zoom = Math.min(8, Math.max(0.35, S.zoom * d / pellizco)); if (medioY != null) S.pitch = Math.min(1.45, Math.max(-1.45, S.pitch + (my - medioY) * 0.0085)); T.arrastrado = true; cambiaVista(); }
+        pellizco = d; medioY = my;
+    }
 });
-const suelta = (ev) => { DEDOS.delete(ev.pointerId); pellizco = 0; };
+const suelta = (ev) => { DEDOS.delete(ev.pointerId); pellizco = 0; medioY = null; };
 cv.addEventListener('pointerup', suelta); cv.addEventListener('pointercancel', suelta);
 cv.addEventListener('wheel', (ev) => { ev.preventDefault(); S.zoom = Math.min(8, Math.max(0.35, S.zoom * Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1) * 0.0012))); T.arrastrado = true; cambiaVista(); }, { passive: false });
 cv.addEventListener('dblclick', ACC.vista0);

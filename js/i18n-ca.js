@@ -217,5 +217,7 @@ window.I18N_CA = {
     "modelo-9": "<b>Punts:</b> cada punt és una posició sortejada amb probabilitat |ψ|² en el moment en què apareix, com una mesura de la posició de l'electró. No és una trajectòria.",
     "modelo-10": "<b>Tots els orbitals:</b> a l'orientació, «tots» superposa les 2<i>l</i>+1 orientacions del subnivell, com si estigués ple: les seves isosuperfícies alhora, o punts de totes elles. A Densitat se suma |ψ|² de totes, que és exactament esfèrica (teorema d'Unsöld) i no té signe.",
     "modelo-11": "<b>Tall:</b> mapa de ψ sobre el pla. Entre dues corbes de nivell consecutives |ψ| canvia en un factor 2; les línies fosques són nodes.",
-    "modelo-12": "Constants: <i>a</i>₀ = 52,9177 pm i Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitals atòmics</i> [simulació interactiva]. SimulaCiencia. https://simulaciencia.es"
+    "modelo-12": "Constants: <i>a</i>₀ = 52,9177 pm i Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitals atòmics</i> [simulació interactiva]. SimulaCiencia. https://simulaciencia.es",
+    "Desliza a los lados para girar": "Llisca als costats per girar",
+    "Dos dedos: inclinar y acercar": "Dos dits: inclina i acosta"
 };
