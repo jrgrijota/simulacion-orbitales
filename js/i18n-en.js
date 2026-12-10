@@ -229,5 +229,7 @@ window.I18N_EN = {
     "modelo-9": "<b>Points:</b> each point is a position sampled with probability |ψ|² at the moment it appears, like a measurement of the electron's position. It is not a trajectory.",
     "modelo-10": "<b>All orbitals:</b> in the orientation control, “all” superimposes the 2<i>l</i>+1 orientations of the subshell, as if it were filled: their isosurfaces together, or points from all of them. In Density, |ψ|² is summed over all of them, which is exactly spherical (Unsöld's theorem) and has no sign.",
     "modelo-11": "<b>Cut:</b> map of ψ on the plane. Between two consecutive contour lines |ψ| changes by a factor of 2; the dark lines are nodes.",
-    "modelo-12": "Constants: <i>a</i>₀ = 52.9177 pm and Ry = 13.6057 eV (CODATA 2018). Citation: Grijota, J. R. (2026). <i>Atomic orbitals</i> [interactive simulation]. SimulaCiencia. https://simulaciencia.es"
+    "modelo-12": "Constants: <i>a</i>₀ = 52.9177 pm and Ry = 13.6057 eV (CODATA 2018). Citation: Grijota, J. R. (2026). <i>Atomic orbitals</i> [interactive simulation]. SimulaCiencia. https://simulaciencia.es",
+    "Desliza a los lados para girar": "Swipe sideways to rotate",
+    "Dos dedos: inclinar y acercar": "Two fingers: tilt and zoom"
 };

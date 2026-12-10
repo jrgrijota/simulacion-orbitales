@@ -134,5 +134,7 @@ window.I18N_GL = {
     "modelo-12": "Constantes: <i>a</i>₀ = 52,9177 pm e Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitais atómicos</i> [simulación interactiva]. SimulaCiencia. https://simulaciencia.es",
     "radio atómico": "raio atómico",
     "Radio medio": "Raio medio",
-    "Radio atómico calculado": "Raio atómico calculado"
+    "Radio atómico calculado": "Raio atómico calculado",
+    "Desliza a los lados para girar": "Esvara cara aos lados para xirar",
+    "Dos dedos: inclinar y acercar": "Dous dedos: inclinar e achegar"
 };

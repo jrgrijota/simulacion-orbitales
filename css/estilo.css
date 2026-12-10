@@ -172,6 +172,11 @@ body.proy .vb.txt { width: auto; font-size: 18px; }
     .cuerpo { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 8px; }
     .vis { order: -1; height: min(92vw, 62vh); }
     .izq { max-height: none; }
+    /* En una columna los paneles no desplazan por dentro: el dedo sobre ellos mueve la página */
+    body:not(.proy) .pan { overflow-y: visible; overscroll-behavior: auto; }
+}
+@media (max-width: 760px) and (pointer: coarse) {
+    body:not(.proy) .vis canvas { touch-action: pan-y; }
     .menu { right: auto; left: 0; }
     body.proy .izq { width: auto; right: 12px; bottom: auto; max-height: 70vh; }
 }
