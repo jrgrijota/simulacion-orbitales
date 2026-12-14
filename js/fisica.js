@@ -216,7 +216,7 @@ function distribucionAtomo(Z, metodo) {
 // Idioma: tr() traduce un texto en español (js/i18n.js); DEC es el separador decimal; miles() agrupa cifras
 const tr = (s, v) => window.i18n ? window.i18n.t(s, v) : s;
 const LANG = window.i18n ? window.i18n.lang : 'es', DEC = LANG === 'en' ? '.' : ',';
-const miles = (n) => n.toLocaleString({ es: 'es-ES', en: 'en-GB', ca: 'ca-ES', eu: 'eu-ES', gl: 'gl-ES' }[LANG]);
+const miles = (n) => n.toLocaleString({ es: 'es-ES', en: 'en-GB', ca: 'ca-ES', va: 'ca-ES-valencia', eu: 'eu-ES', gl: 'gl-ES' }[LANG]);
 const coma = (x, d) => x.toFixed(d).replace('.', DEC).replace('-', '−');
 function cifras(x, c = 3) { if (x === 0) return '0'; const d = Math.max(0, c - 1 - Math.floor(Math.log10(Math.abs(x)))); return coma(x, Math.min(d, 6)); }
 const SUPER = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
