@@ -60,7 +60,6 @@ window.I18N_EU = {
     "Qué es exacto y qué es aproximado": "Zer den zehatza eta zer hurbildua",
     "SimulaCiencia en Instagram": "SimulaCiencia Instagramen",
     "SimulaCiencia en Bluesky": "SimulaCiencia Blueskyn",
-    "SimulaCiencia en X": "SimulaCiencia X-en",
     "Disminuir n": "Txikitu n",
     "Aumentar n": "Handitu n",
     "Disminuir l": "Txikitu l",
