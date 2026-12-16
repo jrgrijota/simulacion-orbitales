@@ -60,7 +60,6 @@ window.I18N_EN = {
     "Qué es exacto y qué es aproximado": "What is exact and what is approximate",
     "SimulaCiencia en Instagram": "SimulaCiencia on Instagram",
     "SimulaCiencia en Bluesky": "SimulaCiencia on Bluesky",
-    "SimulaCiencia en X": "SimulaCiencia on X",
     "Disminuir n": "Decrease n",
     "Aumentar n": "Increase n",
     "Disminuir l": "Decrease l",
