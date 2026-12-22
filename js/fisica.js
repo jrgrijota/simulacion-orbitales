@@ -1,7 +1,7 @@
 // Orbitales atómicos · física del modelo (sin dependencias).
 // Unidades: longitudes en radios de Bohr (a0); ψ en a0^(-3/2); energías en eV.
 // Exacto: átomo de un electrón (H, He+, Li2+…), ecuación de Schrödinger no relativista con núcleo fijo.
-// Aproximado: átomos con varios electrones, tratados como orbitales hidrogenoides con carga efectiva.
+// Aproximado: átomos con varios electrones, con orbitales de tipo Slater (STO) y carga efectiva.
 'use strict';
 const A0_PM = 52.9177;        // radio de Bohr en pm (CODATA 2018: 52,917 721 09 pm)
 const RYD_EV = 13.605693;     // energía de Rydberg en eV (CODATA 2018)

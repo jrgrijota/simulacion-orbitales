@@ -8,7 +8,7 @@
     <meta name="description" content="Visor de orbitales atómicos para Bachillerato y universidad: isosuperficies con fase, densidad de probabilidad, nube de puntos, cortes con curvas de nivel, parte radial con nodos y radios, y carga nuclear efectiva en átomos de H a Kr.">
     <link rel="canonical" id="canonical" href="https://simulaciencia.es/simulaciones/orbitales/">
     <link rel="stylesheet" href="js/vendor/katex/katex.min.css">
-    <link rel="stylesheet" href="css/estilo.css?v=6">
+    <link rel="stylesheet" href="css/estilo.css?v=7">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <script>(function(){var d={"en":"en/simulations/","ca":"ca/simulacions/","eu":"eu/simulazioak/","gl":"gl/simulacions/","va":"va/simulacions/","pt":"pt/simuladores/"}[new URLSearchParams(location.search).get('lang')];if(d)document.getElementById('canonical').href='https://simulaciencia.es/'+d+'orbitales/';})();</script>
     <script src="js/i18n-en.js?v=6"></script>
@@ -17,8 +17,8 @@
     <script src="js/i18n-gl.js?v=6"></script>
     <script src="js/i18n-va.js?v=6"></script>
     <script src="js/i18n-pt.js?v=6"></script>
-    <script src="js/i18n.js?v=6"></script>
-    <script src="js/estadisticas.js" data-sim="sim-orbitales"></script>
+    <script src="https://simulaciencia.es/simulacion-comun/v1/i18n.js"></script>
+    <script src="https://simulaciencia.es/simulacion-comun/v1/estadisticas.js" data-sim="sim-orbitales"></script>
 </head>
 <body class="nivel-bach vista-orbital">
 <div class="app" id="app">
@@ -31,6 +31,7 @@
         <div class="seg" role="group" aria-label="Vista" id="seg-vista">
             <button type="button" data-set="vista" data-val="orbital">Orbital</button>
             <button type="button" data-set="vista" data-val="atomo">Átomo</button>
+            <button type="button" data-set="vista" data-val="hib" title="Orbitales híbridos: mezclar s y p">Híbridos</button>
         </div>
         <div class="cab-der">
             <span class="rot">Nivel</span>
@@ -84,6 +85,8 @@
                 <div class="fila"><span class="rot">Escala</span>
                     <div class="seg" role="group" aria-label="Escala del visor"><button type="button" data-set="esc" data-val="orb" title="El orbital llena el visor">Orbital</button><button type="button" data-set="esc" data-val="atomo" title="El visor abarca el átomo entero">Átomo</button><button type="button" data-set="esc" data-val="h" title="La escala que tendría el mismo orbital en el hidrógeno">H</button></div></div>
             </div>
+            <div id="sec-hib" hidden></div>
+            <div id="bloque-rep">
             <div class="sep"></div>
             <p class="tit">Representación</p>
             <div class="seg ancho" role="group" aria-label="Representación" id="seg-rep">
@@ -111,6 +114,8 @@
             </div>
             <div class="fila"><span class="rot">Fondo</span>
                 <div class="seg" role="group" aria-label="Fondo del visor"><button type="button" data-set="fondo" data-val="oscuro">Oscuro</button><button type="button" data-set="fondo" data-val="blanco" title="Para figuras e impresión">Blanco</button></div></div>
+            </div>
+            <div id="bloque-corte">
             <div class="sep"></div>
             <p class="tit">Corte</p>
             <div class="seg ancho" role="group" aria-label="Corte">
@@ -122,12 +127,14 @@
                 <label class="chk"><input type="checkbox" data-chk="curvas"><span>Curvas de nivel</span></label>
                 <div class="seg" role="group" aria-label="Plano de corte"><button type="button" data-set="plano" data-val="xy">xy</button><button type="button" data-set="plano" data-val="xz">xz</button><button type="button" data-set="plano" data-val="yz">yz</button></div>
             </div>
+            </div>
         </section>
 
         <!-- ── Visor ── -->
         <section class="vis" id="vis" aria-label="Visor del orbital">
             <canvas id="cv" tabindex="0" aria-label="Orbital en tres dimensiones. Arrastra o usa las flechas para girar; rueda o teclas más y menos para acercar."></canvas>
             <svg id="ovs" aria-hidden="true"></svg>
+            <div id="vis-extra"></div>
             <div class="vis-bot">
                 <button type="button" class="vb" data-acc="zoom-" aria-label="Alejar" title="Alejar">−</button>
                 <button type="button" class="vb" data-acc="zoom+" aria-label="Acercar" title="Acercar">+</button>
@@ -165,6 +172,11 @@
             <li data-i18n="modelo-10"><b>Todos los orbitales:</b> en la orientación, «todos» superpone las 2<i>l</i>+1 orientaciones del subnivel, como si estuviera lleno: sus isosuperficies a la vez, o puntos de todas ellas. En Densidad se suma |ψ|² de todas, que es exactamente esférica (teorema de Unsöld) y no tiene signo.</li>
             <li data-i18n="modelo-11"><b>Corte:</b> mapa de ψ sobre el plano. Entre dos curvas de nivel consecutivas |ψ| cambia en un factor 2; las líneas oscuras son nodos.</li>
         </ul>
+        <h3>Orbitales híbridos</h3>
+        <p data-i18n="modelo-h1">En la vista <b>Híbridos</b> cada híbrido es la suma ψ = √<i>a</i> · ψ<sub>2s</sub> + √(1 − <i>a</i>) · ψ<sub>2p</sub>, con <i>a</i> la fracción de s. El 2s y el 2p son orbitales de tipo Slater (<i>n</i>* = 2) con las cargas efectivas de Clementi y Raimondi, los mismos de la vista Átomo; el 1s del hidrógeno es el exacto. Todo se calcula en cada píxel: la forma de cada lóbulo sale de la suma, no de un dibujo. El 2s de Slater no tiene nodo radial; el 2s real sí, y muy cerca del núcleo cambia de signo, pero la forma exterior del híbrido apenas cambia.</p>
+        <p data-i18n="modelo-h2">El 2s y el 2p de un átomo no tienen la misma energía. Mezclarlos es un paso de contabilidad del modelo de enlace de valencia para describir con orbitales la forma que ya tiene la molécula: el átomo no «se hibrida» por su cuenta. Los ángulos de 109,5°, 120° y 180° salen de que los híbridos sean iguales e independientes (ortogonales): cos θ = −<i>a</i> / (1 − <i>a</i>).</p>
+        <p data-i18n="modelo-h3">Los híbridos calculados son más redondos que los de los libros, que son esquemas estilizados. «Separar» desplaza cada híbrido un poco a lo largo de su eje, hacia fuera, para distinguirlos; con la casilla quitada se ven en su sitio real. En Molécula cada orbital se dibuja con su propia superficie: donde dos se cruzan no se suman, así que lo que se ve no es la densidad electrónica de la molécula. En el NH₃ y el H₂O los híbridos tienen el carácter s que da el ángulo medido (regla de Bent) y se rotulan sp³, como en los libros.</p>
+        <p data-i18n="modelo-h4">Los híbridos describen la forma, pero no son estados que se midan: el espectro fotoelectrónico del CH₄ tiene dos bandas de valencia (≈ 14 y 23 eV) y los dos pares libres del agua salen con energías distintas. No se dibujan sp³d ni sp³d²: la química actual no usa orbitales d para el PCl₅ o el SF₆.</p>
         <p class="nota" data-i18n="modelo-12">Constantes: <i>a</i>₀ = 52,9177 pm y Ry = 13,6057 eV (CODATA 2018). Cita: Grijota, J. R. (2026). <i>Orbitales atómicos</i> [simulación interactiva]. SimulaCiencia. https://simulaciencia.es</p>
     </div>
     <form method="dialog"><button class="btn pri">Cerrar</button></form>
@@ -178,8 +190,9 @@
 
 <script src="js/vendor/katex/katex.min.js"></script>
 <script src="js/fisica.js?v=6"></script>
-<script src="js/motor.js?v=6"></script>
+<script src="js/motor.js?v=7"></script>
+<script src="js/hibridos.js?v=9"></script>
 <script src="js/graficas.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>
