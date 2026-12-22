@@ -363,7 +363,7 @@ function exportaCSV(es) {
         const M = hibMolecula(S.mol);
         L.push('# ' + tr('Molécula {m}: posiciones de los núcleos (pm) y orbitales dibujados (fracción de s y dirección).', { m: HIB_MOL[S.mol].f }));
         L.push(['atomo', 'x_pm', 'y_pm', 'z_pm'].join(sep)); M.at.forEach(a => L.push([a.el].concat(a.p.map(v => num(v * A0_PM))).join(sep)));
-        L.push(''); L.push(['orbital', 'atomo', 's', 'dx', 'dy', 'dz'].join(sep)); M.orbs.forEach(q => L.push([q.nom, q.el, num(q.a)].concat(q.d.map(num)).join(sep)));
+        L.push(''); L.push(['orbital', 'atomo', 's', 'dx', 'dy', 'dz'].join(sep)); M.orbs.forEach(q => L.push([hibNomOrb(q.nom), q.el, num(q.a)].concat(q.d.map(num)).join(sep)));
     } else if (esHib()) {
         const a = S.paso === 'mezcla' ? S.ha / 100 : HIB_TIPOS[S.ht].a, el = hibEl(), s1 = hibOrb(el, 1, [1, 0, 0]), p1 = hibOrb(el, 0, [1, 0, 0]), [zs, zp] = hibZetas(el), N = 600, L0 = 6 * hibK(el);
         L.push('# ' + tr('Híbrido de {e} con {s} % de s a lo largo del eje x. Orbitales de Slater 2s y 2p con Z_ef de Clementi-Raimondi ({zs} y {zp}). ψ en a0^(-3/2).', { e: tr(HIB_NOM[el]), s: (a * 100).toFixed(1), zs: (2 * zs).toFixed(3), zp: (2 * zp).toFixed(3) }));

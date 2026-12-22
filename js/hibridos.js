@@ -98,6 +98,9 @@ function hibCamara(paso, ht, mol) {
 function hibCamara0() { const [y, p] = hibCamara(S.paso, S.ht, S.mol); S.yaw = y; S.pitch = p; S.zoom = 1; }
 const hibNombreMezcla = (pc) => { for (const [v, n] of HIB_MUESCAS) if (Math.abs(pc - v) < 0.05) return n; return pc <= 0.05 ? 'p' : null; };
 const hibAngulo = (a) => a <= 0 ? 90 : Math.acos(Math.max(-1, -a / (1 - a))) * 180 / Math.PI;
+const decTxt = (t) => DEC === '.' ? t.replace(/(\d),(\d)/g, '$1.$2') : t;   // «109,5°» → «109.5°» en inglés
+// Nombre de un orbital en el idioma activo: «sp³ del C» → «C sp³»
+const hibNomOrb = (n) => { const m = /^(.+) del ([A-Z][a-z]?)$/.exec(n); return m ? tr('{o} del {e}', { o: tr(m[1]), e: m[2] }) : tr(n); };
 const grados = (x) => (Math.abs(x - Math.round(x)) < 0.05 ? coma(Math.round(x), 0) : coma(x, 1)) + '°';
 
 // ── Moléculas (distancias de enlace experimentales en Å; coordenadas en a₀, eje z hacia arriba) ──
@@ -164,7 +167,7 @@ function hibMolecula(id) {
         [c1, c2].forEach(c => { orb('C', 0, [0, 0, 1], at[c].p, 'pi', 'p_z'); orb('C', 0, [0, 1, 0], at[c].p, 'pi2', 'p_y'); });
         arcos.push({ c: at[c1].p, d1: [1, 0, 0], d2: [-1, 0, 0], txt: '180°', perp: [0, 0, 1], solo: 'forma' });
         rot.push({ p: [0, 0, 2.2], dx: 60, dy: -80, txt: 'π (p<tspan baseline-shift="sub" font-size="12">z</tspan> + p<tspan baseline-shift="sub" font-size="12">z</tspan>)', g: 'pi', col: '#d9d1fb' });
-        rot.push({ p: [0, 2.2, 0], dx: 80, dy: 60, txt: 'segundo π (p<tspan baseline-shift="sub" font-size="12">y</tspan> + p<tspan baseline-shift="sub" font-size="12">y</tspan>)', g: 'pi', col: '#f0c6f2' });
+        rot.push({ p: [0, 2.2, 0], dx: 80, dy: 60, txt: tr('segundo π ({o})', { o: 'p<tspan baseline-shift="sub" font-size="12">y</tspan> + p<tspan baseline-shift="sub" font-size="12">y</tspan>' }), g: 'pi', col: '#f0c6f2' });
         rot.push({ p: [-d - dCH * 0.5, 0, 0], dx: -40, dy: 120, txt: 'σ C–H: sp + 1s', g: 'sig', col: '#f3cd86' });
     } else if (id === 'CO2') {
         const d = hA(1.160), c = atomo('C', [0, 0, 0]), o1 = atomo('O', [-d, 0, 0]), o2 = atomo('O', [d, 0, 0]);
@@ -176,8 +179,8 @@ function hibMolecula(id) {
         [[.5, .866, 0], [.5, -.866, 0]].forEach(u => orb('O', 1 / 3, u, at[o2].p, 'lp', 'par libre (sp²)'));
         en.push([c, o1, 2], [c, o2, 2]);
         arcos.push({ c: [0, 0, 0], d1: [1, 0, 0], d2: [-1, 0, 0], txt: '180°', perp: [0, 0, 1], solo: 'forma' });
-        rot.push({ p: [d * 0.5, 0, 2.0], dx: 70, dy: -70, txt: 'π con p<tspan baseline-shift="sub" font-size="12">z</tspan>', g: 'pi', col: '#d9d1fb' });
-        rot.push({ p: [-d * 0.5, 2.0, 0], dx: -70, dy: -80, txt: 'π con p<tspan baseline-shift="sub" font-size="12">y</tspan> (otro plano)', g: 'pi', col: '#f0c6f2' });
+        rot.push({ p: [d * 0.5, 0, 2.0], dx: 70, dy: -70, txt: tr('π con {o}', { o: 'p<tspan baseline-shift="sub" font-size="12">z</tspan>' }), g: 'pi', col: '#d9d1fb' });
+        rot.push({ p: [-d * 0.5, 2.0, 0], dx: -70, dy: -80, txt: tr('π con {o} (otro plano)', { o: 'p<tspan baseline-shift="sub" font-size="12">y</tspan>' }), g: 'pi', col: '#f0c6f2' });
         rot.push({ p: [-d * 0.5, 0, 0], dx: -30, dy: 150, txt: 'σ C–O: sp + sp²', g: 'sig', col: '#8fe3d8' });
     } else if (id === 'HCN') {
         const dCN = hA(1.156), dCH = hA(1.065), c = atomo('C', [0, 0, 0]), n = atomo('N', [dCN, 0, 0]);
@@ -407,15 +410,15 @@ function hibDer() {
         $('#der').innerHTML = h; hibDerVivo(); return;
     }
     if (S.paso === 'conjunto') {
-        const t = HIB_TIPOS[S.ht], n = t.n + 1, ps = 3 - t.n, num = ['', 'un', 'dos', 'tres', 'cuatro'];
+        const t = HIB_TIPOS[S.ht], n = t.n + 1, ps = 3 - t.n;
         const forma = { sp3: 'tetraédrica', sp2: 'triangular plana', sp: 'lineal' }[S.ht];
         h += `<p class="tit">${tr('Datos del conjunto')}</p>
           <div class="nombre"><span>${n} ${t.nom}${ps ? ` + ${ps} p` : ''}</span><span class="chip">${el}</span></div>
-          <table class="d"><tr><td>${tr('Ángulo entre híbridos')}</td><td>${t.ang}</td></tr><tr><td>${tr('Forma que describen')}</td><td>${tr(forma)}</td></tr>
+          <table class="d"><tr><td>${tr('Ángulo entre híbridos')}</td><td>${decTxt(t.ang)}</td></tr><tr><td>${tr('Forma que describen')}</td><td>${tr(forma)}</td></tr>
             <tr><td>${tr('p sin mezclar')}</td><td>${ps === 0 ? tr('ninguno') : ps === 1 ? tr('perpendicular al plano') : tr('dos, perpendiculares entre sí')}</td></tr>
             <tr class="solo-uni"><td>${tr('Fracción de s')} (a)</td><td>${S.ht === 'sp3' ? '¼' : S.ht === 'sp2' ? '⅓' : '½'}</td></tr></table>
           <p class="tit sub">${tr('Recuento de orbitales')}</p>${hibCajas(el, t, n, ps)}
-          <p class="flecha-c">${tr('Entran {n} ({s}), salen {n} {t}.', { n, t: t.nom, s: tr('un s y ' + num[t.n] + ' p') })}${ps ? ' ' + (ps === 1 ? tr('Queda un p.') : tr('Quedan dos p.')) : ''}</p>
+          <p class="flecha-c">${tr('Entran {n} ({s}), salen {n} {t}.', { n, t: t.nom, s: tr(['', 'un s y un p', 'un s y dos p', 'un s y tres p'][t.n]) })}${ps ? ' ' + (ps === 1 ? tr('Queda un p.') : tr('Quedan dos p.')) : ''}</p>
           ${['C', 'B', 'Be'].includes(el) ? `<p class="nota" style="margin:2px 0 0">${tr('En los libros esto se cuenta como dos pasos: «promoción» de un electrón del 2s al 2p y después hibridación. Aquí solo se cuentan orbitales: el átomo no da esos pasos.')}</p>` : ''}
           <div class="porque">${{
               sp3: tr('<b>¿Por qué 109,5°?</b> Cuatro orbitales iguales hechos con un s y tres p solo pueden ser independientes si apuntan a los vértices de un tetraedro. Por qué la molécula tiene esa forma lo explica el modelo RPECV; los híbridos la describen con orbitales.'),
@@ -428,9 +431,9 @@ function hibDer() {
     const M = HIB_MOL[S.mol], mol = hibMolecula(S.mol), forma = S.hv === 'forma';
     h += `<p class="tit">${tr(M.nom)}</p><div class="nombre"><span>${M.f}</span><span class="chip">${tr(M.chip)}</span></div>`;
     if (forma) {
-        h += `<p class="nota" style="margin:0 0 6px"><b>1.º ${tr('la forma')}:</b> ${tr(M.forma)}.</p>
+        h += `<p class="nota" style="margin:0 0 6px"><b>${tr('1.º')} ${tr('la forma')}:</b> ${tr(M.forma)}.</p>
           <table class="d"><tr><td>${tr('Átomo central')}</td><td>${M.cen}</td></tr><tr><td>${tr('Regiones de electrones')}</td><td>${M.reg}</td></tr><tr><td>${tr('Pares libres del central')}</td><td>${M.pl}</td></tr><tr><td>${tr('Forma')}</td><td>${tr(M.chip)}</td></tr></table>
-          <p class="nota" style="margin-top:10px"><b>2.º</b> ${tr('¿Qué orbitales del {c} apuntan así?', { c: M.cen })}</p>
+          <p class="nota" style="margin-top:10px"><b>${tr('2.º')}</b> ${tr('¿Qué orbitales del {c} apuntan así?', { c: M.cen })}</p>
           <button type="button" class="btn pri" style="width:100%" data-set="hv" data-val="orb">${tr('Ver los orbitales')} →</button>
           <p class="nota" style="margin-top:10px">${tr('La forma va primero: la molécula no tiene esta forma porque el átomo «se hibride»; los híbridos son una manera de describirla.')}</p>`;
     } else {
@@ -495,7 +498,7 @@ function hibOverlay(exporta) {
         if (ang > 3.1) { const pp = hv.unidad(ar.perp || [0, 0, 1]); for (let i = 0; i <= 32; i++) { const t = Math.PI * i / 32; pts.push(pr(hv.suma(ar.c, hv.por(hv.suma(hv.por(a, Math.cos(t)), hv.por(pp, Math.sin(t))), r)))); } mid = pp; }
         else { for (let i = 0; i <= 28; i++) { const t = i / 28, sn = Math.sin(ang), k1 = Math.sin((1 - t) * ang) / sn, k2 = Math.sin(t * ang) / sn; pts.push(pr(hv.suma(ar.c, hv.por(hv.suma(hv.por(a, k1), hv.por(b, k2)), r)))); } mid = hv.unidad(hv.suma(a, b)); }
         s += lin(pts, '#ffffff', 2, .95);
-        const q = pr(hv.suma(ar.c, hv.por(mid, r + (S.paso === 'molecula' && S.hv === 'forma' ? 0.2 : 0.12) * esc.view))); s += txt(q[0], q[1] + 7, ar.txt, { fs: fs + 4, fw: 700, anc: 'middle' });
+        const q = pr(hv.suma(ar.c, hv.por(mid, r + (S.paso === 'molecula' && S.hv === 'forma' ? 0.2 : 0.12) * esc.view))); s += txt(q[0], q[1] + 7, decTxt(ar.txt), { fs: fs + 4, fw: 700, anc: 'middle' });
     });
     // Colocador de rótulos: mide el texto, lo pasa al otro lado o lo parte en dos líneas si no cabe,
     // y lo aparta de los botones del visor y de los demás rótulos
@@ -558,7 +561,7 @@ function hibOverlay(exporta) {
         if (!S.hfase) s += rotulo(qs, [qs[0] - 30 * kk, Math.min(h - 70, qs[1] + 150 * kk) + 20], tr('lóbulos pequeños: el mismo orbital, fase opuesta'), { col: tinta, colLin: tinta, fw: 500, anc: 'middle' });
     }
     // rótulos de la molécula: desde un punto, con su línea
-    esc.rot.forEach(r => { const q = pr(r.p); s += rotulo(q, [q[0] + r.dx * kk, q[1] + r.dy * kk], r.txt, { anc: r.dx < 0 ? 'end' : 'start', col: r.col }); });
+    esc.rot.forEach(r => { const q = pr(r.p); s += rotulo(q, [q[0] + r.dx * kk, q[1] + r.dy * kk], tr(r.txt), { anc: r.dx < 0 ? 'end' : 'start', col: r.col }); });
     if (esc.etiquetas) esc.atomos.forEach(a => { const q = pr(a.p), z = -hv.punto(a.p, B.F);
         if (esc.atomos.some(b => b !== a && -hv.punto(b.p, B.F) > z && Math.hypot(...[0, 1].map(i => pr(b.p)[i] - q[i])) < b.r * sc * 0.9)) return;   // tapado por otro átomo
         s += `<text x="${q[0].toFixed(1)}" y="${(q[1] + fs * 0.36).toFixed(1)}" font-size="${a.el === 'H' ? fs - 1 : fs + 1}" font-weight="700" text-anchor="middle" fill="${a.el === 'H' || a.el === 'F' || a.el === 'B' ? '#14212d' : '#ffffff'}">${a.el}</text>`; });
