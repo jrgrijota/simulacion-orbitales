@@ -9,9 +9,12 @@ const enColumna = () => COLUMNA.matches && !document.body.classList.contains('pr
 const MOV_RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ── Estado (todo lo que distingue una vista de otra viaja en el enlace) ──
-const DEF = { vista: 'orbital', nivel: 'bach', n: 3, l: 2, k: 4, Z: 1, rep: 'iso', p: 90, exp: 0, fase: true, ejes: true, nodos: false, fondo: 'oscuro', corte: 'no', plano: 'xz', cs: '', curvas: true, yaw: 0.62, pitch: 0.26, zoom: 1, el: 26, sub: '3d', ka: 4, zef: 'slater', esc: 'orb', acum: false };
+const DEF = { vista: 'orbital', nivel: 'bach', n: 3, l: 2, k: 4, Z: 1, rep: 'iso', p: 90, exp: 0, fase: true, ejes: true, nodos: false, fondo: 'oscuro', corte: 'no', plano: 'xz', cs: '', curvas: true, yaw: 0.62, pitch: 0.26, zoom: 1, el: 26, sub: '3d', ka: 4, zef: 'slater', esc: 'orb', acum: false,
+    // modo Híbridos
+    paso: 'mezcla', hel: 2, ha: 25, ht: 'sp2', mol: 'CH4', hv: 'forma', hsep: true, hang: true, hpsin: true, hfase: false, hsig: true, hpi: true, hpl: true, uno: -1 };
 const S = Object.assign({}, DEF);
-const OPC = { vista: ['orbital', 'atomo'], nivel: ['bach', 'uni'], rep: ['iso', 'dens', 'puntos'], fondo: ['oscuro', 'blanco'], corte: ['no', 'mitad', 'cuna'], plano: ['xy', 'xz', 'yz'], zef: ['slater', 'cr'], esc: ['orb', 'atomo', 'h'] };
+const HIB_CLAVES = ['paso', 'hel', 'ha', 'ht', 'mol', 'hv', 'hsep', 'hang', 'hpsin', 'hfase', 'hsig', 'hpi', 'hpl', 'uno'];
+const OPC = { paso: HIB_PASOS, ht: Object.keys(HIB_TIPOS), mol: HIB_MOLS, hv: ['forma', 'orb'], vista: ['orbital', 'atomo', 'hib'], nivel: ['bach', 'uni'], rep: ['iso', 'dens', 'puntos'], fondo: ['oscuro', 'blanco'], corte: ['no', 'mitad', 'cuna'], plano: ['xy', 'xz', 'yz'], zef: ['slater', 'cr'], esc: ['orb', 'atomo', 'h'] };
 function leeURL() {
     for (const k in DEF) {
         if (!Q.has(k)) continue; const v = Q.get(k), d = DEF[k];
@@ -20,6 +23,10 @@ function leeURL() {
         else if (k === 'el') { const i = ELEM.findIndex(e => e[0].toLowerCase() === v.toLowerCase()); if (i >= 0) S.el = i + 1; }
         else if (OPC[k] ? OPC[k].includes(v) : true) S[k] = v;
     }
+    if (Q.has('hel')) { const i = HIB_EL.findIndex(e => e.toLowerCase() === Q.get('hel').toLowerCase()); if (i >= 0) S.hel = i; }
+    if (Q.has('mol')) { const m = Q.get('mol'), i = HIB_MOLS.findIndex(x => x.toLowerCase() === m.toLowerCase()); if (i >= 0) S.mol = HIB_MOLS[i]; else if (/^[A-Za-z0-9]{2,8}$/.test(m)) hibRaro = m.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]); }
+    if (S.vista === 'hib' && !Q.has('p')) S.p = HIB_P0[S.paso] || 90;
+    if (S.vista === 'hib' && !Q.has('yaw') && !Q.has('pitch')) { const [y, pp] = hibCamara(S.paso, S.ht, S.mol); S.yaw = y; S.pitch = pp; }
     if (Q.has('el') && isNaN(+Q.get('el'))) { const i = ELEM.findIndex(e => e[0].toLowerCase() === Q.get('el').toLowerCase()); S.el = i >= 0 ? i + 1 : DEF.el; }
 }
 function sanea() {
@@ -28,21 +35,22 @@ function sanea() {
     S.p = ent(S.p, 10, 99); S.exp = ent(S.exp, -10, 10); S.el = ent(S.el, 1, 36);
     const c = configuracion(S.el); if (!LLENADO.includes(S.sub) || !c[S.sub]) S.sub = LLENADO.filter(s => c[s]).pop();
     { const la = LETRA_L.indexOf(S.sub[1]); S.ka = ent(S.ka, la ? -1 : 0, 2 * la); }
+    S.hel = ent(S.hel, 0, HIB_EL.length - 1); S.ha = Math.min(50, Math.max(0, +S.ha || 0)); S.uno = ent(S.uno, -1, 3);
     S.pitch = Math.min(1.45, Math.max(-1.45, S.pitch)); S.zoom = Math.min(8, Math.max(0.35, S.zoom));
-    if (!motor.webgl) S.rep = 'puntos';
+    if (!motor.webgl || (S.vista === 'hib' && !motor.hib)) S.rep = 'puntos';
     if (!/^[pn]{2}$/.test(S.cs)) S.cs = '';
     if (S.corte !== 'no' && !S.cs) fijaCorte();
 }
 function parametros() {
     const P = new URLSearchParams();
-    const solo = S.vista === 'atomo' ? ['n', 'l', 'k', 'Z'] : ['el', 'sub', 'ka', 'zef', 'esc'];
+    const solo = S.vista === 'atomo' ? ['n', 'l', 'k', 'Z'].concat(HIB_CLAVES) : S.vista === 'hib' ? ['n', 'l', 'k', 'Z', 'el', 'sub', 'ka', 'zef', 'esc', 'nodos', 'curvas'] : ['el', 'sub', 'ka', 'zef', 'esc'].concat(HIB_CLAVES);
     for (const k in DEF) {
         if (solo.includes(k) || S[k] === DEF[k]) continue; if (k === 'cs' && S.corte === 'no') continue;
-        const v = S[k]; P.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'number' ? String(+v.toFixed(3)) : k === 'el' ? ELEM[v - 1][0] : v);
+        const v = S[k]; P.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'number' ? (k === 'hel' ? HIB_EL[v] : String(+v.toFixed(3))) : k === 'el' ? ELEM[v - 1][0] : v);
     }
     if (S.vista === 'atomo') P.set('el', ELEM[S.el - 1][0]);
     if (LANG !== 'es') P.set('lang', LANG);
-    ['webgl', 'fps'].forEach(k => { if (Q.has(k)) P.set(k, Q.get(k)); });
+    ['webgl', 'fps', 'desde'].forEach(k => { if (Q.has(k)) P.set(k, Q.get(k)); });
     return P.toString();
 }
 const enlace = () => location.origin + location.pathname + (parametros() ? '?' + parametros() : '');
@@ -90,11 +98,30 @@ function uniformes() {
     const isoK = union ? [0, 1, 2, 3, 4, 5, 6].map(k => Ms[k] ? isoU / Ms[k].iso(S.p / 100) : 1) : null;
     return { E, B, u: { R: B.R, U: B.U, F: B.F, view: E.view, Rb: Rm, iso: isoU, ref: M0.iso(0.8), mx: M0.mx, isoK, Z: o.Z, nu: o.nu, n: o.n, l: o.l, k: union ? 0 : o.k, modo: S.rep === 'dens' ? 1 : 0, fase: S.fase && !(o.k < 0 && S.rep === 'dens'), claro: S.fondo === 'blanco', cut: S.corte !== 'no', cutN: n1, cutN2: n2, cur: S.curvas, exp: Math.pow(2, S.exp / 5) } };
 }
+const esHib = () => S.vista === 'hib';
+const repActual = () => esHib() && S.paso === 'molecula' && S.hv === 'forma' ? 'iso' : S.rep;
+function uniformesHib() {
+    const esc = hibEscenaActual(), B = baseCamara(S.yaw, S.pitch), [n1, n2] = normalesCorte(), o0 = esc.orbs[0];
+    return { esc, B, u: { R: B.R, U: B.U, F: B.F, view: esc.view / S.zoom, Rb: esc.Rb, cut: S.corte !== 'no' && repActual() !== 'puntos', cutN: n1, cutN2: n2, fase: true, claro: S.fondo === 'blanco',
+        orbs: esc.orbs, atomos: esc.atomos, enlaces: esc.enlaces, modo: repActual() === 'dens' ? 1 : 0, exp: Math.pow(2, S.exp / 5), ref: o0 ? o0.ref : 1, mx: o0 ? o0.mx : 1 } };
+}
 function pintaVolumen(fino, escFija) {
+    if (esHib()) return pintaHib(fino, escFija);
     const { u } = uniformes(), t0 = performance.now();
     u.ns = escFija ? 420 : fino ? (u.n >= 5 ? 360 : 300) : 110;
     tam(escFija || (fino ? (T.escFino = escalaFina()) : Math.max(0.3, T.escFino * T.fRap)));
     motor.pintaVolumen(u); motor.espera();
+    const ms = performance.now() - t0;
+    if (escFija) return;
+    if (fino) { T.msFino = ms; if (ms > 450 && (T.limFino || 1) > 0.5) T.limFino = (T.limFino || 1) * 0.8; }
+    else { T.msRap = ms; if (ms > 30) T.fRap = Math.max(0.28, T.fRap * 0.85); else if (ms < 11) T.fRap = Math.min(0.8, T.fRap * 1.08); }
+}
+function pintaHib(fino, escFija) {
+    if (!escFija && S.paso === 'mezcla') hibPintaMinis();
+    const { u } = uniformesHib(), t0 = performance.now();
+    u.ns = escFija ? 400 : fino ? 300 : 120;
+    tam(escFija || (fino ? (T.escFino = escalaFina()) : Math.max(0.3, T.escFino * T.fRap)));
+    motor.pintaHibridos(u); motor.espera();
     const ms = performance.now() - t0;
     if (escFija) return;
     if (fino) { T.msFino = ms; if (ms > 450 && (T.limFino || 1) > 0.5) T.limFino = (T.limFino || 1) * 0.8; }
@@ -113,12 +140,19 @@ function escribe(cuantos) {   // escribe PT.tmp en la memoria circular, a partir
     while (hecho < cuantos) { const k = Math.min(cuantos - hecho, PT.cap - PT.cab); motor.ptsEscribe(PT.cab, PT.tmp.subarray(hecho * 5, (hecho + k) * 5)); PT.cab = (PT.cab + k) % PT.cap; hecho += k; }
     PT.n = Math.min(PT.cap, PT.n + cuantos); PT.total += cuantos;
 }
+function sorteaLoteHib(os, cuantos, t, repartidos) {
+    const d = PT.tmp, p = PT.p;
+    for (let i = 0; i < cuantos; i++) { const k = Math.floor(Math.random() * os.length); hibSorteo(os[k], Math.random, p); const j = i * 5; d[j] = p[0]; d[j + 1] = p[1]; d[j + 2] = p[2]; d[j + 3] = repartidos ? t - Math.random() * VIDA : t; d[j + 4] = p[3] * (k + 1); }
+}
 function pintaPuntos(ahora) {
-    const { u, E } = uniformes(), o = E.o, cap = capacidad(), firma = claveOrb(o) + '_' + o.k + '_' + o.Z + '_' + S.acum + '_' + cap;
+    const hib = esHib(), { u, E } = hib ? uniformesHib() : uniformes(), o = hib ? null : E.o, cap = capacidad(), os = hib ? u.orbs : null;
+    const firma = (hib ? 'hib_' + hibClave() : claveOrb(o) + '_' + o.k + '_' + o.Z) + '_' + S.acum + '_' + cap;
+    const lote = (k, t, rep) => hib ? (os.length ? sorteaLoteHib(os, k, t, rep) : null) : sorteaLote(o, k, t, rep);
+    if (hib) u.paleta = os.map(q => [q.col, q.colN]);
     if (!S.acum && ahora - PT.tAnt > 1500) PT.firma = '';   // al volver a la vista o a la pestaña, la nube se sortea entera de nuevo
     if (PT.firma !== firma) {
         PT.firma = firma; PT.cap = cap; PT.cab = 0; PT.n = 0; PT.total = 0; PT.t0 = ahora; PT.tAnt = ahora; PT.resto = 0; motor.ptsReserva(cap);
-        if (!S.acum) { let q = cap; while (q > 0) { const k = Math.min(q, 8192); sorteaLote(o, k, 0, true); escribe(k); q -= k; } PT.total = 0; }
+        if (!S.acum && (!hib || os.length)) { let q = cap; while (q > 0) { const k = Math.min(q, 8192); lote(k, 0, true); escribe(k); q -= k; } PT.total = 0; }
     }
     const t = (ahora - PT.t0) / 1000, dt = Math.min(0.1, Math.max(0, (ahora - PT.tAnt) / 1000)); PT.tAnt = ahora;
     const quieto = MOV_RED && !S.acum;
@@ -126,7 +160,7 @@ function pintaPuntos(ahora) {
         const ritmo = S.acum ? (motor.webgl ? (MOVIL ? 2500 : 6000) : 600) : PT.cap / VIDA;
         PT.resto += ritmo * dt; let k = Math.min(8192, Math.floor(PT.resto)); PT.resto -= k;
         if (S.acum) k = Math.min(k, PT.cap - PT.n);
-        if (k > 0) { sorteaLote(o, k, t, false); escribe(k); }
+        if (k > 0 && (!hib || os.length)) { lote(k, t, false); escribe(k); }
     }
     const esc = tam(Math.min(2, window.devicePixelRatio || 1));
     Object.assign(u, { tiempo: t, vida: VIDA, acum: S.acum || quieto, cuantos: S.acum ? PT.n : PT.cap, px: (document.body.classList.contains('proy') ? 3.0 : 2.15) * esc * Math.min(1.6, Math.max(0.8, Math.min(V.w, V.h) / 600)) * (motor.webgl ? 1 : 1.5) });
@@ -136,7 +170,7 @@ function pintaPuntos(ahora) {
 function pide(tipo) { if (tipo) { T.necesita = tipo; if (tipo === 'rapido') T.tInter = performance.now(); } if (!T.pend) { T.pend = true; requestAnimationFrame(cuadro); } }
 function cuadro(ahora) {
     T.pend = false;
-    if (S.rep === 'puntos') { pintaPuntos(ahora); diag(); pide(); return; }
+    if (repActual() === 'puntos') { pintaPuntos(ahora); diag(); pide(); return; }
     const siempreFino = T.msFino > 0 && T.msFino < 20;
     if (T.necesita === 'rapido' && !siempreFino) { pintaVolumen(false); T.necesita = 'espera'; pide(); }
     else if (T.necesita === 'espera') { if (performance.now() - T.tInter > 170) { pintaVolumen(true); T.necesita = null; } else pide(); }
@@ -151,6 +185,7 @@ function diag() { if (!Q.has('fps')) return; const f = $('#fps'); f.hidden = fal
 const nombreSVG = (o) => o.n + LETRA_L[o.l] + (ORB[o.l][o.k].sub ? `<tspan dy="0.3em" font-size="72%">${ORB[o.l][o.k].sub}</tspan><tspan dy="-0.3em">\u200b</tspan>` : '');
 const pmTxt = (a0) => { const pm = a0 * A0_PM; return (pm >= 100 ? coma(pm, 0) : cifras(pm, 3)) + ' pm'; };
 function overlaySVG(exporta) {
+    if (esHib()) return hibOverlay(exporta);
     const E = encuadre(), o = E.o, B = baseCamara(S.yaw, S.pitch), w = V.w, h = V.h, sc = Math.min(w, h) / 2 / E.view, cx = w / 2, cy = h / 2;
     const claro = S.fondo === 'blanco', tinta = claro ? '#34424e' : '#c9d6e2', fuerte = claro ? '#14212d' : '#ffffff', proy = document.body.classList.contains('proy') && !exporta;
     const fs = proy ? 22 : Math.min(w, h) < 380 ? 14 : 15.5, F = 'Inter,Segoe UI,system-ui,-apple-system,Roboto,Helvetica Neue,Arial,sans-serif';
@@ -200,6 +235,7 @@ const GRAF = {};   // opciones de cada gráfica, para poder ampliarla
 function leeR(o) { return (r) => `r = ${cifras(r, 3)} a₀ = ${pmTxt(r)}`; }
 function alPasar(r) { T.hoverR = r; dibujaOverlay(); }
 function renderDer() {
+    if (esHib()) return hibDer();
     const der = $('#der'), o = orb(), rad = radial(o), uni = S.nivel === 'uni';
     let h = '';
     if (S.vista === 'orbital') {
@@ -251,6 +287,7 @@ function renderDer() {
     }
 }
 function amplia(id) {
+    if (id === 'hib') { $('#graf-tit').textContent = tr('ψ a lo largo del eje x') + ' · ' + hibEl(); $('#dlg-graf').showModal(); $('#graf-c').innerHTML = hibGrafica(S.ha / 100, hibEl(), 940, 440, 17) + hibLeyGraf(S.ha / 100); return; }
     const g = GRAF[id]; if (!g) return; $('#graf-tit').textContent = g.tit;
     const d = $('#dlg-graf'); d.showModal();
     montaGrafica($('#graf-c'), Object.assign({}, g, { w: 940, h: 440, fs: 15, n: 700, alPasar: null }));
@@ -263,13 +300,19 @@ function sincroniza() {
     document.body.className = document.body.className.replace(/\b(nivel|vista)-\w+/g, '').trim() + ` nivel-${S.nivel} vista-${S.vista}`;
     $$('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(S[b.dataset.set] === b.dataset.val)));
     $$('[data-chk]').forEach(c => { c.checked = !!S[c.dataset.chk]; });
-    $('#sec-orbital').hidden = atomo; $('#sec-atomo').hidden = !atomo;
+    const hib = S.vista === 'hib', forma = hib && S.paso === 'molecula' && S.hv === 'forma';
+    $('#sec-orbital').hidden = atomo || hib; $('#sec-atomo').hidden = !atomo; $('#sec-hib').hidden = !hib;
+    $('#bloque-rep').hidden = forma; $('#bloque-corte').hidden = forma;
+    $('[data-chk="nodos"]').parentElement.hidden = hib; $('[data-chk="curvas"]').parentElement.hidden = hib;
+    $('[data-chk="fase"]').parentElement.hidden = hib && S.paso !== 'mezcla';
+    if (hib) hibIzq();
+    hibExtra();
     // Orbital
     $('#nom-orb').innerHTML = nombreOrb(S.n, S.l, S.k);
     $('#chip-orb').textContent = especie(S.Z) + ' · ' + tr('exacto'); { const cf = $('[data-chk="fase"]'); const sf = o.k < 0 && S.rep === 'dens'; cf.disabled = sf; cf.parentElement.style.opacity = sf ? .5 : 1; cf.parentElement.title = sf ? tr('La suma de densidades no tiene signo') : ''; } $('#chip-orb').title = tr('Solución analítica para un solo electrón');
     $('.t-n').textContent = uni ? tr('principal') : tr('nivel'); $('.t-l').textContent = uni ? tr('secundario') : tr('forma'); $('.t-m').textContent = uni ? tr('real') : tr('orientación');
     $('#v-n').textContent = S.n; $('#v-l').textContent = S.l + ' · ' + LETRA_L[S.l]; $('#v-k').textContent = S.k < 0 ? tr('todos') : ORB[S.l][S.k].sub || '—'; $('#v-Z').textContent = S.Z;
-    const lim = { n: [1, 6], l: [0, Math.min(S.n - 1, 3)], k: [0, 2 * S.l], Z: [1, 10], el: [1, 36], ka: [0, 2 * o.l] };
+    const lim = { n: [1, 6], l: [0, Math.min(S.n - 1, 3)], k: [0, 2 * S.l], Z: [1, 10], el: [1, 36], ka: [0, 2 * o.l], hel: [0, HIB_EL.length - 1] };
     $$('[data-paso]').forEach(b => { const k = b.dataset.paso, d = +b.dataset.d, ciclo = k === 'k' || k === 'ka'; b.disabled = ciclo ? lim[k][1] === 0 : (S[k] + d < lim[k][0] || S[k] + d > lim[k][1]); });
     // Átomo
     if (atomo) {
@@ -285,11 +328,13 @@ function sincroniza() {
     $('#op-iso').hidden = S.rep !== 'iso'; $('#op-dens').hidden = S.rep !== 'dens'; $('#op-puntos').hidden = S.rep !== 'puntos';
     $('#sl-p').value = S.p; $('#v-p').textContent = S.p + ' %'; $('#sl-exp').value = S.exp; $('#v-exp').textContent = S.exp < -3 ? tr('baja') : S.exp > 3 ? tr('alta') : tr('media');
     $('#v-iso').innerHTML = o.k < 0 ? tr('Cada orientación, con su propia superficie.') : `|ψ| = ${cientifica(medidas(o).iso(S.p / 100) * normaPsi(o), 3)} a₀<sup>−3/2</sup>`;
+    if (hib) $('#v-iso').innerHTML = '';
     if (!S.acum) $('#v-pts').textContent = MOV_RED ? tr('Cada punto es una posición sorteada con |ψ|².') : tr('Cada destello es una posición sorteada con |ψ|² en ese instante.');
     $('#op-corte').hidden = S.corte === 'no';
-    const sinNodos = atomo || radial(o).nodos.length === 0, cn = $('[data-chk="nodos"]'); cn.disabled = sinNodos; cn.parentElement.style.opacity = sinNodos ? .5 : 1; cn.parentElement.title = sinNodos ? (atomo ? tr('Los orbitales de tipo Slater no tienen nodos radiales') : tr('Este orbital no tiene nodos radiales')) : '';
+    const sinNodos = atomo || hib || radial(o).nodos.length === 0, cn = $('[data-chk="nodos"]'); cn.disabled = sinNodos; cn.parentElement.style.opacity = sinNodos ? .5 : 1; cn.parentElement.title = sinNodos ? (atomo ? tr('Los orbitales de tipo Slater no tienen nodos radiales') : tr('Este orbital no tiene nodos radiales')) : '';
     vis.classList.toggle('claro', S.fondo === 'blanco');
     $('#aviso-gl').hidden = !sinGL; if (sinGL) $('#aviso-gl').textContent = tr('Este navegador no admite WebGL2: se muestra solo la representación de puntos.');
+    if (hib) { $$('#seg-rep button').forEach(b => { b.disabled = !motor.hib && b.dataset.val !== 'puntos'; }); renderDer(); dibujaOverlay(); guardaURL(); pide('fino'); document.title = `${S.paso === 'molecula' ? HIB_MOL[S.mol].f : hibEl() + ' · ' + (S.paso === 'mezcla' ? (hibNombreMezcla(S.ha) || coma(S.ha, 0) + ' % s') : HIB_TIPOS[S.ht].nom)} · ${tr('Orbitales híbridos')}`; return; }
     document.title = `${atomo ? ELEM[S.el - 1][0] + ' ' : ''}${nombreOrbTxt(o.n, o.l, o.k)} · ${tr('Orbitales atómicos')}`;
     renderDer(); dibujaOverlay(); guardaURL(); pide('fino');
 }
@@ -298,10 +343,10 @@ function sincroniza() {
 function tostada(t) { const el = $('#tostada'); el.textContent = t; el.hidden = false; clearTimeout(tostada.t); tostada.t = setTimeout(() => { el.hidden = true; }, 2600); }
 async function copia(t, ok) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e2) { } a.remove(); } tostada(ok); }
 function descarga(blob, nombre) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-const nombreArchivo = () => { const o = orb(); return ('orbital-' + (S.vista === 'atomo' ? ELEM[S.el - 1][0] + '-' : '') + o.n + LETRA_L[o.l] + (o.k < 0 ? '-todos' : '') + (ORB[o.l][o.k].tex ? '-' + ORB[o.l][o.k].tex.replace(/[\^]/g, '').replace(/[()]/g, '') : '') + (S.vista === 'orbital' ? '-Z' + S.Z : '')); };
+const nombreArchivo = () => { if (esHib()) return 'hibridos-' + (S.paso === 'molecula' ? S.mol : hibEl() + '-' + (S.paso === 'mezcla' ? Math.round(S.ha) + 's' : S.ht)); const o = orb(); return ('orbital-' + (S.vista === 'atomo' ? ELEM[S.el - 1][0] + '-' : '') + o.n + LETRA_L[o.l] + (o.k < 0 ? '-todos' : '') + (ORB[o.l][o.k].tex ? '-' + ORB[o.l][o.k].tex.replace(/[\^]/g, '').replace(/[()]/g, '') : '') + (S.vista === 'orbital' ? '-Z' + S.Z : '')); };
 const CITA = () => `Grijota, J. R. (2026). ${tr('Orbitales atómicos')} [${tr('simulación interactiva')}]. SimulaCiencia. ${enlace()}`;
 async function exportaPNG() {
-    const k = 2; if (S.rep !== 'puntos' && motor.webgl) pintaVolumen(true, k);
+    const k = 2; if (repActual() !== 'puntos' && motor.webgl) pintaVolumen(true, k);
     const W = V.w * k, H = V.h * k, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     if (S.fondo === 'blanco') { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); }
     else { const gr = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.62); gr.addColorStop(0, '#1a2733'); gr.addColorStop(0.75, '#0e161f'); gr.addColorStop(1, '#0a1017'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
@@ -314,7 +359,17 @@ async function exportaPNG() {
 function exportaCSV(es) {
     const sep = es ? ';' : ',', num = (x) => { const t = Math.abs(x) < 1e-300 ? '0' : x.toPrecision(6); return es ? t.replace('.', ',') : t; }, o = orb(), L = [];
     L.push('# ' + tr('Orbitales atómicos') + ' · SimulaCiencia · ' + enlace());
-    if (S.vista === 'orbital') {
+    if (esHib() && S.paso === 'molecula') {
+        const M = hibMolecula(S.mol);
+        L.push('# ' + tr('Molécula {m}: posiciones de los núcleos (pm) y orbitales dibujados (fracción de s y dirección).', { m: HIB_MOL[S.mol].f }));
+        L.push(['atomo', 'x_pm', 'y_pm', 'z_pm'].join(sep)); M.at.forEach(a => L.push([a.el].concat(a.p.map(v => num(v * A0_PM))).join(sep)));
+        L.push(''); L.push(['orbital', 'atomo', 's', 'dx', 'dy', 'dz'].join(sep)); M.orbs.forEach(q => L.push([q.nom, q.el, num(q.a)].concat(q.d.map(num)).join(sep)));
+    } else if (esHib()) {
+        const a = S.paso === 'mezcla' ? S.ha / 100 : HIB_TIPOS[S.ht].a, el = hibEl(), s1 = hibOrb(el, 1, [1, 0, 0]), p1 = hibOrb(el, 0, [1, 0, 0]), [zs, zp] = hibZetas(el), N = 600, L0 = 6 * hibK(el);
+        L.push('# ' + tr('Híbrido de {e} con {s} % de s a lo largo del eje x. Orbitales de Slater 2s y 2p con Z_ef de Clementi-Raimondi ({zs} y {zp}). ψ en a0^(-3/2).', { e: tr(HIB_NOM[el]), s: (a * 100).toFixed(1), zs: (2 * zs).toFixed(3), zp: (2 * zp).toFixed(3) }));
+        L.push(['x_a0', 'x_pm', 'raiz(a)·psi_2s', 'raiz(1-a)·psi_2p', 'psi'].join(sep));
+        for (let i = 0; i <= N; i++) { const x = -L0 + 2 * L0 * i / N, vs = Math.sqrt(a) * hibPsi(s1, x, 0, 0), vp = Math.sqrt(1 - a) * hibPsi(p1, x, 0, 0); L.push([num(x), num(x * A0_PM), num(vs), num(vp), num(vs + vp)].join(sep)); }
+    } else if (S.vista === 'orbital') {
         const rad = radial(o), rm = rad.r995 * 1.15 / o.Z, N = 600;
         L.push('# ' + tr('Orbital {o} de {e} (Z = {z}); solución exacta hidrogenoide. R en a0^(-3/2); r2R2 en a0^(-1).', { o: nombreOrbTxt(o.n, o.l, o.k), e: especie(o.Z), z: o.Z }));
         L.push(['r_a0', 'r_pm', 'R', 'r2R2'].join(sep));
@@ -340,7 +395,7 @@ const ACC = {
     enlace: () => copia(enlace(), tr('Enlace copiado: abre exactamente esta vista')), proy: () => proyeccion(), modelo: () => $('#dlg-modelo').showModal(),
     controles: () => document.body.classList.toggle('proy-ctl'),
     'zoom+': () => { S.zoom = Math.min(8, S.zoom * 1.25); cambiaVista(); }, 'zoom-': () => { S.zoom = Math.max(0.35, S.zoom / 1.25); cambiaVista(); },
-    vista0: () => { S.yaw = DEF.yaw; S.pitch = DEF.pitch; S.zoom = 1; cambiaVista(); },
+    vista0: () => { if (esHib()) { hibCamara0(); cambiaVista(); return; } S.yaw = DEF.yaw; S.pitch = DEF.pitch; S.zoom = 1; cambiaVista(); },
     reinicia: () => { PT.firma = ''; },
 };
 document.addEventListener('click', (ev) => {
@@ -352,22 +407,34 @@ document.addEventListener('click', (ev) => {
         const k = b.dataset.set, v = b.dataset.val; if (S[k] === v) return; S[k] = v;
         if (k === 'corte' || k === 'plano') { if (S.corte !== 'no') fijaCorte(); }
         if (k === 'vista' || k === 'esc') S.zoom = 1;
+        if (k === 'vista') { hibAnim.para(); if (v === 'hib') { S.p = HIB_P0[S.paso]; hibCamara0(); } else { S.p = 90; S.yaw = DEF.yaw; S.pitch = DEF.pitch; if (S.rep !== 'puntos' || !motor.webgl) { } } }
+        if (k === 'paso') { hibAnim.para(); S.p = HIB_P0[v]; S.uno = -1; S.hsep = v === 'conjunto' ? true : S.hsep; hibCamara0(); }
+        if (k === 'ht' || k === 'mol') { S.uno = -1; hibCamara0(); if (k === 'mol') { S.hv = 'forma'; hibRaro = ''; } }
         if (k === 'zef') { /* cambia Z_ef y n* */ }
         sincroniza();
     } else if (b.dataset.paso) {
         const k = b.dataset.paso, d = +b.dataset.d;
         if (k === 'k') { const m = 2 * S.l + 2; S.k = (S.k + 1 + d + m) % m - 1; }
         else if (k === 'ka') { const m = 2 * orb().l + 2; S.ka = (Math.min(S.ka, m - 2) + 1 + d + m) % m - 1; }
-        else { S[k] += d; if (k === 'n' || k === 'l' || k === 'el') S.zoom = 1; if (k === 'l') S.k = S.l === 1 ? 2 : S.l === 2 ? 4 : 0; }
+        else { S[k] += d; if (k === 'n' || k === 'l' || k === 'el' || k === 'hel') S.zoom = 1; if (k === 'hel') { S.uno = -1; hibAnim.para(); } if (k === 'l') S.k = S.l === 1 ? 2 : S.l === 2 ? 4 : 0; }
         sincroniza();
     } else if (b.dataset.sub) { S.sub = b.dataset.sub; S.zoom = 1; sincroniza(); }
     else if (b.dataset.amp) amplia(b.dataset.amp);
+    else if (b.dataset.hu != null) { const i = +b.dataset.hu; S.uno = S.uno === i ? -1 : i; sincroniza(); }
+    else if (b.dataset.hacc) { const a = b.dataset.hacc;
+        if (a === 'anima') { if (hibAnim.on) { hibAnim.para(); sincroniza(); } else hibAnim.empieza(); }
+        else if (a === 'paso') hibPasoMas();
+        else if (a === 'cierra') { hibRaro = ''; hibExtra(); }
+        else if (a === 'lewis') { if (history.length > 1 && document.referrer) history.back(); else location.href = 'https://simulaciencia.es/entrenador-lewis/'; } }
     else if (b.dataset.acc && ACC[b.dataset.acc]) ACC[b.dataset.acc]();
 });
 document.addEventListener('change', (ev) => { const c = ev.target; if (c.dataset && c.dataset.chk) { S[c.dataset.chk] = c.checked; sincroniza(); } else if (c.id === 'el-sel') { S.el = +c.value; S.zoom = 1; S.sub = ''; sincroniza(); } });
 $('#sl-p').addEventListener('input', (ev) => { S.p = +ev.target.value; $('#v-p').textContent = S.p + ' %'; if (orb().k >= 0) $('#v-iso').innerHTML = `|ψ| = ${cientifica(medidas(orb()).iso(S.p / 100) * normaPsi(orb()), 3)} a₀<sup>−3/2</sup>`; cambiaVista(); });
 $('#sl-p').addEventListener('change', sincroniza);
 $('#sl-exp').addEventListener('input', (ev) => { S.exp = +ev.target.value; $('#v-exp').textContent = S.exp < -3 ? tr('baja') : S.exp > 3 ? tr('alta') : tr('media'); cambiaVista(); });
+document.addEventListener('keydown', (ev) => {
+    if (esHib() && S.paso === 'mezcla' && /^[123]$/.test(ev.key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && !document.querySelector('dialog[open]')) { hibAnim.para(); S.ha = HIB_MUESCAS[+ev.key - 1][0]; sincroniza(); }
+});
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('proy') && !document.fullscreenElement) proyeccion(false); });
 $$('dialog').forEach(d => d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); }));
 
@@ -397,7 +464,7 @@ cv.addEventListener('keydown', (ev) => {
 cv.addEventListener('webglcontextrestored', () => location.reload());
 
 // ── Arranque ──
-function mide() { const r = vis.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; if (Math.abs(r.width - V.w) < 0.5 && Math.abs(r.height - V.h) < 0.5) return; V.w = r.width; V.h = r.height; dibujaOverlay(); pide(S.rep === 'puntos' ? null : 'fino'); }
+function mide() { const r = vis.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return; if (Math.abs(r.width - V.w) < 0.5 && Math.abs(r.height - V.h) < 0.5) return; V.w = r.width; V.h = r.height; dibujaOverlay(); pide(repActual() === 'puntos' ? null : 'fino'); }
 $('#el-sel').innerHTML = ELEM.map((e, i) => `<option value="${i + 1}">${i + 1} · ${e[0]} · ${tr(e[1])}</option>`).join('');
 leeURL(); sincroniza();
 new ResizeObserver(mide).observe(vis); mide();
