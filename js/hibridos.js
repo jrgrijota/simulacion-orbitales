@@ -472,12 +472,14 @@ function hibCajas(el, t, n, ps) {
 }
 
 // ── Capa de rótulos del visor (SVG) ──
+let _hibMed = null;
+const hibMedidor = () => _hibMed || (_hibMed = document.createElement('canvas').getContext('2d'));
 function hibOverlay(exporta) {
     const esc = hibEscenaActual(), B = baseCamara(S.yaw, S.pitch), w = V.w, h = V.h, view = esc.view / S.zoom, sc = Math.min(w, h) / 2 / view, cx = w / 2, cy = h / 2;
     const claro = S.fondo === 'blanco', tinta = claro ? '#34424e' : '#c9d6e2', fuerte = claro ? '#14212d' : '#ffffff', contorno = claro ? '#ffffff' : '#0e161f', proy = document.body.classList.contains('proy') && !exporta;
     const fs = proy ? 22 : Math.min(w, h) < 380 ? 14 : 16, F = 'Inter,Segoe UI,system-ui,-apple-system,Roboto,Helvetica Neue,Arial,sans-serif';
     const pr = (p) => [cx + hv.punto(p, B.R) * sc, cy - hv.punto(p, B.U) * sc];
-    const txt = (x, y, t, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${o.fs || fs}" font-weight="${o.fw || 600}" text-anchor="${o.anc || 'start'}" fill="${claro && o.col ? '#34424e' : o.col || fuerte}" paint-order="stroke" stroke="${contorno}" stroke-width="4" stroke-opacity=".85">${t}</text>`;
+    const txt = (x, y, t, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${o.fs || fs}" font-weight="${o.fw || 600}" text-anchor="${o.anc || 'start'}" fill="${claro && o.col ? '#34424e' : o.col || fuerte}" paint-order="stroke" stroke="${contorno}" stroke-width="4" stroke-opacity=".85">${Array.isArray(t) ? t.map((l, i) => i ? `<tspan x="${x.toFixed(1)}" dy="${Math.round((o.fs || fs) * 1.22)}">${l}</tspan>` : l).join('') : t}</text>`;
     const lin = (pts, col, w2 = 1.4, op = .85, dash) => `<polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="${claro ? '#34424e' : col}" stroke-width="${w2}" opacity="${op}" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
     let s = '';
     if (S.paso === 'mezcla' && S.ejes) [['x', [1, 0, 0]], ['y', [0, 1, 0]], ['z', [0, 0, 1]]].forEach(([t, d]) => {
@@ -493,29 +495,72 @@ function hibOverlay(exporta) {
         s += lin(pts, '#ffffff', 2, .95);
         const q = pr(hv.suma(ar.c, hv.por(mid, r + (S.paso === 'molecula' && S.hv === 'forma' ? 0.2 : 0.12) * esc.view))); s += txt(q[0], q[1] + 7, ar.txt, { fs: fs + 4, fw: 700, anc: 'middle' });
     });
+    // Colocador de rótulos: mide el texto, lo pasa al otro lado o lo parte en dos líneas si no cabe,
+    // y lo aparta de los botones del visor y de los demás rótulos
+    const med = hibMedidor(), lh = Math.round(fs * 1.22);
+    const ancho = (t, f = fs) => { med.font = `600 ${f}px ${F}`; return med.measureText(t.replace(/<[^>]+>/g, '')).width; };
+    const solapa = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    const parte = t => {   // dos líneas, cortando tras «, » o «: » o en el espacio más cercano a la mitad (fuera de etiquetas)
+        const plano = t.replace(/<[^>]+>/g, '').length, cand = [];
+        let dentro = 0, n = 0;
+        for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === '<') dentro++; else if (c === '>') { dentro--; continue; } if (dentro) continue; n++;
+            if (c === ' ') cand.push({ i, n, peso: /[,:]/.test(t[i - 1]) ? 0.6 : 1 }); }
+        if (!cand.length) return [t];
+        const m = cand.reduce((a, b) => Math.abs(b.n - plano / 2) * b.peso < Math.abs(a.n - plano / 2) * a.peso ? b : a);
+        return [t.slice(0, m.i), t.slice(m.i + 1)];
+    };
+    const cajas = [], ymin = Q.get('desde') === 'lewis' ? 84 : 26;
+    if (!exporta) { const sv = document.getElementById('ovs'), o = sv && sv.getBoundingClientRect();   // botones del visor y tira de arriba
+        if (o) document.querySelectorAll('.vis-bot, #vis-extra > *').forEach(el => { if (!el.offsetParent) return; const r = el.getBoundingClientRect(); if (r.width && r.height) cajas.push([r.left - o.left - 8, r.top - o.top - 8, r.right - o.left + 8, r.bottom - o.top + 8]); }); }
+    let fijo = null;
+    if (esc.fijo) {   // rótulo fijo abajo a la izquierda: en dos líneas si choca con los botones
+        const bot = cajas[0] && cajas[0][1] > h / 2 ? cajas[0][0] : w, f2 = fs - 1, lin1 = ancho(esc.fijo, f2) > bot - 26 ? parte(esc.fijo) : [esc.fijo], yb = h - (proy ? 34 : 20) - (lin1.length - 1) * Math.round(f2 * 1.22);
+        fijo = { lin1, yb }; cajas.push([10, yb - f2, 26 + Math.max(...lin1.map(t => ancho(t, f2))), h]);
+    }
+    if (S.paso === 'mezcla' && S.fase && !esc.fijo) cajas.push([10, h - (proy ? 34 : 22) - fs, 40 + fs * 9, h]);
+    const caja = (x, y, W, n, anc) => { const x0 = anc === 'start' ? x : anc === 'end' ? x - W : x - W / 2; return [x0 - 3, y - fs * 0.82, x0 + W + 3, y + fs * 0.28 + (n - 1) * lh]; };
+    // q: punto señalado (o null), e: codo de la línea, t: texto o líneas; anc: lado preferido
+    const rotulo = (q, e, t, o = {}) => {
+        let lin2 = Array.isArray(t) ? t : [t], W = Math.max(...lin2.map(x => ancho(x)));
+        if (W > w - 24 && lin2.length === 1) { lin2 = parte(t); W = Math.max(...lin2.map(x => ancho(x))); }
+        const n = lin2.length, sep = o.anc === 'middle' ? 0 : 6;
+        const espejo = q ? [2 * q[0] - e[0], e[1]] : e, otro = o.anc === 'start' ? 'end' : o.anc === 'end' ? 'start' : 'middle';
+        const prueba = [[e, o.anc], [espejo, otro]].map(([p, a]) => { const x = a === 'start' ? p[0] + sep : a === 'end' ? p[0] - sep : p[0]; return { p, a, x }; });
+        const dentro = c => c[0] >= 6 && c[2] <= w - 6;
+        let elegido = null;
+        for (const c of prueba) { const y = Math.min(h - 26 - (n - 1) * lh, Math.max(ymin, c.p[1])) + 5, b = caja(c.x, y, W, n, c.a); if (dentro(b) && !cajas.some(k => solapa(b, k))) { elegido = { ...c, y, b }; break; } }
+        if (!elegido) {   // ajusta en horizontal y busca hueco en vertical
+            const c = prueba.find(c => dentro(caja(c.x, c.p[1], W, n, c.a))) || prueba[0];
+            let b0 = caja(c.x, c.p[1], W, n, c.a), dxc = b0[0] < 6 ? 6 - b0[0] : b0[2] > w - 6 ? w - 6 - b0[2] : 0;
+            const x = c.x + dxc, y0 = Math.min(h - 26 - (n - 1) * lh, Math.max(ymin, c.p[1])) + 5;
+            let y = y0;
+            for (let i = 1; i < 30; i++) { const b = caja(x, y, W, n, c.a); if (!cajas.some(k => solapa(b, k))) break; const d = Math.ceil(i / 2) * lh * 0.6 * (i % 2 ? -1 : 1); y = Math.min(h - 26 - (n - 1) * lh, Math.max(ymin + 5, y0 + d)); }
+            elegido = { p: [c.p[0] + dxc, y - 5], a: c.a, x, y, b: caja(x, y, W, n, c.a) };
+        }
+        cajas.push(elegido.b);
+        let r = '';
+        if (q) { const b = elegido.b, ex = elegido.a === 'middle' ? Math.min(b[2], Math.max(b[0], q[0])) : elegido.a === 'start' ? b[0] : b[2], ey = elegido.a === 'middle' ? (q[1] < b[1] ? b[1] : b[3]) : Math.min(b[3], Math.max(b[1], elegido.y - fs * 0.3));
+            r += lin([q, [ex, ey]], o.colLin || '#e6eef5', 1.3, .8); }
+        return r + txt(elegido.x, elegido.y, lin2, { ...o, anc: elegido.a });
+    };
+    const kk = proy ? 1.3 : Math.max(0.6, Math.min(1, Math.min(w, h) / 560));
     if (S.paso === 'mezcla' && S.fase && S.ha > 0.5) {
         const K = esc.K, q1 = pr([3.0 * K, 0, 2.6 * K]), q2 = pr([-1.9 * K, 0, -1.7 * K]);
-        s += txt(q1[0], q1[1] - 24, tr('mismo signo:'), { fs: fs + 1 }) + txt(q1[0], q1[1] - 2, tr('se suman'), { fs: fs + 1 });
-        s += txt(q2[0] - 10, q2[1] + 24, tr('signo contrario:'), { fs: fs + 1, anc: 'end' }) + txt(q2[0] - 10, q2[1] + 46, tr('se restan'), { fs: fs + 1, anc: 'end' });
+        s += rotulo(null, [q1[0], q1[1] - 24], [tr('mismo signo:'), tr('se suman')], { fs: fs + 1, anc: 'start' });
+        s += rotulo(null, [q2[0] - 10, q2[1] + 24], [tr('signo contrario:'), tr('se restan')], { fs: fs + 1, anc: 'end' });
     }
     if (S.paso === 'conjunto' && S.uno < 0) {
         const K = esc.K;
-        if (esc.ps.length && S.hpsin) { const q = pr([0, 0, 2.6 * K]), e = [q[0] + 90, q[1] - 56]; s += lin([q, e], '#d9d1fb', 1.3) + txt(e[0] + 6, e[1] + 4, esc.ps.length === 1 ? tr('p sin mezclar (de pie)') : tr('dos p sin mezclar'), { col: '#d9d1fb' }); }
-        const qs = pr(hv.por(esc.ds[0], -0.25 * K - (S.hsep ? 0 : 0.2 * K))), e2 = [qs[0] - 30, Math.min(h - 70, qs[1] + 150)];
-        if (!S.hfase) s += lin([qs, e2], tinta, 1.2) + txt(e2[0], e2[1] + 20, tr('lóbulos pequeños: el mismo orbital, fase opuesta'), { col: tinta, fw: 500, anc: 'middle' });
+        if (esc.ps.length && S.hpsin) { const q = pr([0, 0, 2.6 * K]); s += rotulo(q, [q[0] + 90 * kk, q[1] - 56 * kk], esc.ps.length === 1 ? tr('p sin mezclar (de pie)') : tr('dos p sin mezclar'), { col: '#d9d1fb', colLin: '#d9d1fb', anc: 'start' }); }
+        const qs = pr(hv.por(esc.ds[0], -0.25 * K - (S.hsep ? 0 : 0.2 * K)));
+        if (!S.hfase) s += rotulo(qs, [qs[0] - 30 * kk, Math.min(h - 70, qs[1] + 150 * kk) + 20], tr('lóbulos pequeños: el mismo orbital, fase opuesta'), { col: tinta, colLin: tinta, fw: 500, anc: 'middle' });
     }
     // rótulos de la molécula: desde un punto, con su línea
-    esc.rot.forEach(r => {
-        const q = pr(r.p), k = proy ? 1.3 : 1, largo = r.txt.replace(/<[^>]+>/g, '').length * fs * 0.56;
-        let izq = r.dx < 0, dx = r.dx * k;
-        if (!izq && q[0] + dx + 6 + largo > w - 10) { izq = true; dx = -dx; } else if (izq && q[0] + dx - 6 - largo < 10) { izq = false; dx = -dx; }   // si no cabe, al otro lado
-        const e = [Math.min(w - 20, Math.max(20, q[0] + dx)), Math.min(h - 30, Math.max(Q.get('desde') === 'lewis' ? 84 : 30, q[1] + r.dy * k))];
-        s += lin([q, e], '#e6eef5', 1.3, .8) + txt(e[0] + (izq ? -6 : 6), e[1] + 5, r.txt, { anc: izq ? 'end' : 'start', col: r.col });
-    });
+    esc.rot.forEach(r => { const q = pr(r.p); s += rotulo(q, [q[0] + r.dx * kk, q[1] + r.dy * kk], r.txt, { anc: r.dx < 0 ? 'end' : 'start', col: r.col }); });
     if (esc.etiquetas) esc.atomos.forEach(a => { const q = pr(a.p), z = -hv.punto(a.p, B.F);
         if (esc.atomos.some(b => b !== a && -hv.punto(b.p, B.F) > z && Math.hypot(...[0, 1].map(i => pr(b.p)[i] - q[i])) < b.r * sc * 0.9)) return;   // tapado por otro átomo
         s += `<text x="${q[0].toFixed(1)}" y="${(q[1] + fs * 0.36).toFixed(1)}" font-size="${a.el === 'H' ? fs - 1 : fs + 1}" font-weight="700" text-anchor="middle" fill="${a.el === 'H' || a.el === 'F' || a.el === 'B' ? '#14212d' : '#ffffff'}">${a.el}</text>`; });
-    if (esc.fijo) s += txt(18, h - (proy ? 34 : 20), esc.fijo, { col: claro ? '#4a5b68' : '#9fb2c2', fw: 500, fs: fs - 1 });
+    if (fijo) s += txt(18, fijo.yb, fijo.lin1, { col: claro ? '#4a5b68' : '#9fb2c2', fw: 500, fs: fs - 1 });
     if (S.paso === 'mezcla' && S.fase && !esc.fijo) { const yl = h - (proy ? 34 : 22), cp = claro ? '#d1540f' : '#e36a26', cn = claro ? '#1a5cad' : '#3a84d8'; s += `<g font-size="${fs - 1}" fill="${tinta}"><circle cx="24" cy="${yl - 5}" r="6" fill="${cp}"/><text x="36" y="${yl}">ψ &gt; 0</text><circle cx="${24 + fs * 5}" cy="${yl - 5}" r="6" fill="${cn}"/><text x="${36 + fs * 5}" y="${yl}">ψ &lt; 0</text></g>`; }
     if (!T.arrastrado && !exporta && !proy && w >= 560 && h > 300 && !enColumna()) s += `<text x="${w - 18}" y="${h - 76}" font-size="${fs - 1}" fill="${tinta}" opacity=".75" text-anchor="end">${MOVIL ? tr('Arrastra para girar · pellizca para acercar') : tr('Arrastra para girar · rueda para acercar')}</text>`;
     if (exporta) {
