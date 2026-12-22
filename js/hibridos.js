@@ -211,7 +211,8 @@ const HIB_MOL = {
     BF3: { nom: 'Trifluoruro de boro', f: 'BF₃', chip: 'triangular plana · 120°', cen: 'B', hib: 'sp²', reg: 3, pl: 0, forma: 'triangular plana, con ángulos de 120°', que: 'tres sp² en el plano y un p vacío, de pie.',
         enl: [['σ', 'B–F ×3', 'sp² del B + 2p del F, de frente']], ley: [['sX', 'sp² del B y 2p del F'], ['pv', 'p vacío del B']],
         porque: '<b>El B solo tiene tres electrones de valencia.</b> Con tres sp² forma tres enlaces σ y le queda un p vacío. Por eso el BF₃ acepta un par de electrones de otra molécula (es un ácido de Lewis).',
-        nota: 'No se dibujan los pares libres de los F.' },
+        nota: 'No se dibujan los pares libres de los F.',
+        notaUni: 'En realidad los F ceden algo de densidad electrónica al p vacío del B (un π parcial): por eso el enlace B–F (130,7 pm) es más corto que uno sencillo y el BF₃ es un ácido de Lewis más débil que el BCl₃.' },
     BeH2: { nom: 'Hidruro de berilio', f: 'BeH₂', chip: 'lineal · 180°', cen: 'Be', hib: 'sp', reg: 2, pl: 0, forma: 'lineal, con un ángulo de 180°', que: 'dos sp en línea y dos p vacíos.',
         enl: [['σ', 'Be–H ×2', 'sp del Be + 1s del H, de frente']], ley: [['sH', 'sp del Be, hacia los H'], ['h1s', '1s del hidrógeno'], ['pv', 'p vacíos del Be']],
         porque: '<b>Dos regiones, dos sp a 180°.</b> El Be tiene dos electrones de valencia: forma dos enlaces σ y le quedan dos p vacíos.',
@@ -417,9 +418,9 @@ function hibDer() {
           <p class="flecha-c">${tr('Entran {n} ({s}), salen {n} {t}.', { n, t: t.nom, s: tr('un s y ' + num[t.n] + ' p') })}${ps ? ' ' + (ps === 1 ? tr('Queda un p.') : tr('Quedan dos p.')) : ''}</p>
           ${['C', 'B', 'Be'].includes(el) ? `<p class="nota" style="margin:2px 0 0">${tr('En los libros esto se cuenta como dos pasos: «promoción» de un electrón del 2s al 2p y después hibridación. Aquí solo se cuentan orbitales: el átomo no da esos pasos.')}</p>` : ''}
           <div class="porque">${{
-              sp3: tr('<b>¿Por qué 109,5°?</b> Son los cuatro orbitales iguales que se pueden fabricar con un s y tres p, y la única forma de que sean iguales e independientes es apuntar a los vértices de un tetraedro. No es que «se repelan»: eso es lo que dice el modelo RPECV de los pares de electrones.'),
-              sp2: tr('<b>¿Por qué 120°?</b> Son los tres orbitales iguales que se pueden fabricar con un s y dos p, y la única forma de que sean iguales e independientes es repartirse el plano a 120°. No es que «se repelan»: eso es lo que dice el modelo RPECV de los pares de electrones.'),
-              sp: tr('<b>¿Por qué 180°?</b> Son los dos orbitales iguales que se pueden fabricar con un s y un p, y la única forma de que sean iguales e independientes es apuntar en sentidos opuestos. No es que «se repelan»: eso es lo que dice el modelo RPECV de los pares de electrones.') }[S.ht]}
+              sp3: tr('<b>¿Por qué 109,5°?</b> Cuatro orbitales iguales hechos con un s y tres p solo pueden ser independientes si apuntan a los vértices de un tetraedro. Por qué la molécula tiene esa forma lo explica el modelo RPECV; los híbridos la describen con orbitales.'),
+              sp2: tr('<b>¿Por qué 120°?</b> Tres orbitales iguales hechos con un s y dos p solo pueden ser independientes si se reparten el plano a 120°. Por qué la molécula tiene esa forma lo explica el modelo RPECV; los híbridos la describen con orbitales.'),
+              sp: tr('<b>¿Por qué 180°?</b> Dos orbitales iguales hechos con un s y un p solo pueden ser independientes si apuntan en sentidos opuestos. Por qué la molécula tiene esa forma lo explica el modelo RPECV; los híbridos la describen con orbitales.') }[S.ht]}
             <div class="solo-uni" style="margin-top:6px">${tex(`\\cos\\theta = -\\dfrac{a}{1-a} = ${S.ht === 'sp3' ? '-\\tfrac{1}{3}' : S.ht === 'sp2' ? '-\\tfrac{1}{2}' : '-1'}`)}<p class="nota" style="margin:4px 0 0">${tr('Sale de que dos híbridos distintos sean ortogonales: ⟨h₁|h₂⟩ = a + (1 − a) cos θ = 0.')}</p></div></div>
           <div class="idea">${{ sp3: tr('<b>No sobra ningún p:</b> con sp³ solo hay enlaces sencillos, σ (paso 3, metano).'), sp2: tr('<b>El p que sobra</b> es el que formará el enlace π del doble enlace (paso 3, eteno).'), sp: tr('<b>Los dos p que sobran</b> forman los dos π del triple enlace (paso 3, etino) o los de los dos dobles enlaces del CO₂.') }[S.ht]}</div>`;
         $('#der').innerHTML = h; return;
@@ -441,11 +442,12 @@ function hibDer() {
         if (mol.datos) {
             h += `<div class="solo-bach"><p class="nota" style="margin-top:8px">${tr('En los libros de 2.º de Bachillerato se dice que el {c} es sp³: los cuatro orbitales, uno por región.', { c: M.cen })}</p></div>`;
             h += `<div class="solo-uni"><table class="d" style="margin-top:8px"><tr><td>${tr('Carácter s de cada enlace')}</td><td>${coma(mol.datos.aEnl * 100, 0)} %</td></tr><tr><td>${tr('Carácter s de cada par libre')}</td><td>${coma(mol.datos.aPar * 100, 0)} %</td></tr></table>
-              <p class="nota">${tr('Regla de Bent: el carácter s se concentra en los pares libres y los enlaces quedan con más p. Con cos θ = −a/(1−a) y el ángulo medido sale a; así se dibujan aquí.')}</p></div>`;
+              <p class="nota">${tr('Regla de Bent: el carácter s se va a los orbitales que no enlazan o que enlazan con átomos menos electronegativos; aquí, a los pares libres, y los enlaces quedan con más p. Con cos θ = −a/(1−a) y el ángulo medido sale a; así se dibujan aquí.')}</p></div>`;
         }
         if (S.mol === 'CH4' || S.mol === 'H2O') h += `<p class="nota solo-uni">${S.mol === 'CH4' ? tr('El espectro fotoelectrónico del CH₄ tiene dos bandas de valencia (≈ 14 y 23 eV), no una: cuatro sp³ iguales describen bien la forma, pero no son estados que se midan.') : tr('En el espectro fotoelectrónico, los dos pares libres del agua salen con energías distintas: los dos sp³ iguales son una simplificación que describe bien la forma.')}</p>`;
         if (M.pi) h += `<p class="nota" style="margin-top:8px">${tr('El π se ve como dos p que se solapan, sin fundirlos: así lo cuenta el modelo de enlace de valencia de 2.º de Bachillerato.')}<span class="solo-uni"> ${tr('En el modelo de orbitales moleculares los dos p forman un único orbital π que abarca los dos átomos.')}</span></p>`;
         if (M.nota) h += `<p class="nota">${tr(M.nota)}</p>`;
+        if (M.notaUni) h += `<p class="nota solo-uni">${tr(M.notaUni)}</p>`;
     }
     $('#der').innerHTML = h;
 }
