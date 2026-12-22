@@ -93,7 +93,7 @@ const hibK = (el) => 1.568 / hibZetas(el)[1];                     // escala resp
 function hibCamara(paso, ht, mol) {
     if (paso === 'mezcla') return [-1.15, 0.32];
     if (paso === 'conjunto') return ht === 'sp2' ? [-1.1, 0.62] : ht === 'sp' ? [-1.2, 0.36] : [-1.15, 0.22];
-    return { C2H4: [-1.25, 0.62], NH3: [-1.05, 0.3], H2O: [-1.2, 0.28], BF3: [-1.2, 0.7], CH4: [-0.4, 0.3] }[mol] || [-1.2, 0.42];
+    return { C2H4: [-1.25, 0.62], NH3: [0.3, 0.42], H2O: [-1.2, 0.28], BF3: [-1.2, 0.7], CH4: [0.3, 0.3] }[mol] || [-1.2, 0.42];
 }
 function hibCamara0() { const [y, p] = hibCamara(S.paso, S.ht, S.mol); S.yaw = y; S.pitch = p; S.zoom = 1; }
 const hibNombreMezcla = (pc) => { for (const [v, n] of HIB_MUESCAS) if (Math.abs(pc - v) < 0.05) return n; return pc <= 0.05 ? 'p' : null; };
@@ -120,7 +120,7 @@ function hibMolecula(id) {
             const ds = [0, 120, 240].map(g => [sb * Math.cos(g * Math.PI / 180), sb * Math.sin(g * Math.PI / 180), -cb]);
             ds.forEach(d => conH(c, 'N', a, d, dist, 'sp³ del N'));
             orb('N', 1 - 3 * a, [0, 0, 1], [0, 0, 0], 'lp', 'par libre (sp³)');
-            arcos.push({ c: [0, 0, 0], d1: ds[1], d2: ds[2], txt: '107°' });
+            arcos.push({ c: [0, 0, 0], d1: ds[0], d2: ds[1], txt: '107°' });
             rot.push({ p: [0, 0, 2.0], dx: 70, dy: -60, txt: 'par libre (sp³)', g: 'pl', col: '#c9d6e2' });
             datos = { aEnl: a, aPar: 1 - 3 * a };
         } else {
@@ -132,7 +132,7 @@ function hibMolecula(id) {
             rot.push({ p: [0, 1.2, 1.6], dx: 70, dy: -60, txt: 'pares libres (sp³)', g: 'pl', col: '#c9d6e2' });
             datos = { aEnl: a, aPar: b };
         }
-        rot.push({ p: hv.por(hv.unidad(at[1].p), dist * 0.55), dx: 90, dy: 80, txt: `σ ${el}–H: sp³ + 1s`, g: 'sig', col: '#f3cd86' });
+        rot.push({ p: hv.por(hv.unidad(at[at.length - 1].p), dist * 0.55), dx: 110, dy: 50, txt: `σ ${el}–H: sp³ + 1s`, g: 'sig', col: '#f3cd86' });
     } else if (id === 'BF3') {
         const b = atomo('B', [0, 0, 0]), dist = hA(1.307), ds = [90, 210, 330].map(g => gradDir(90, g));
         ds.forEach(d => { const p = hv.por(d, dist), f = atomo('F', p); orb('B', 1 / 3, d, [0, 0, 0], 'sX', 'sp² del B'); orb('F', 0, hv.por(d, -1), p, 'sX', '2p del F'); en.push([b, f, 1]); });
@@ -506,12 +506,15 @@ function hibOverlay(exporta) {
     }
     // rótulos de la molécula: desde un punto, con su línea
     esc.rot.forEach(r => {
-        const q = pr(r.p), k = proy ? 1.3 : 1, e = [Math.min(w - 20, Math.max(20, q[0] + r.dx * k)), Math.min(h - 30, Math.max(Q.get('desde') === 'lewis' ? 84 : 30, q[1] + r.dy * k))];
-        const largo = r.txt.replace(/<[^>]+>/g, '').length * fs * 0.56; let izq = r.dx < 0;
-        if (!izq && e[0] + 6 + largo > w - 10) izq = true; else if (izq && e[0] - 6 - largo < 10) izq = false;
+        const q = pr(r.p), k = proy ? 1.3 : 1, largo = r.txt.replace(/<[^>]+>/g, '').length * fs * 0.56;
+        let izq = r.dx < 0, dx = r.dx * k;
+        if (!izq && q[0] + dx + 6 + largo > w - 10) { izq = true; dx = -dx; } else if (izq && q[0] + dx - 6 - largo < 10) { izq = false; dx = -dx; }   // si no cabe, al otro lado
+        const e = [Math.min(w - 20, Math.max(20, q[0] + dx)), Math.min(h - 30, Math.max(Q.get('desde') === 'lewis' ? 84 : 30, q[1] + r.dy * k))];
         s += lin([q, e], '#e6eef5', 1.3, .8) + txt(e[0] + (izq ? -6 : 6), e[1] + 5, r.txt, { anc: izq ? 'end' : 'start', col: r.col });
     });
-    if (esc.etiquetas) esc.atomos.forEach(a => { const q = pr(a.p); s += `<text x="${q[0].toFixed(1)}" y="${(q[1] + fs * 0.36).toFixed(1)}" font-size="${a.el === 'H' ? fs - 1 : fs + 1}" font-weight="700" text-anchor="middle" fill="${a.el === 'H' || a.el === 'F' || a.el === 'B' ? '#14212d' : '#ffffff'}">${a.el}</text>`; });
+    if (esc.etiquetas) esc.atomos.forEach(a => { const q = pr(a.p), z = -hv.punto(a.p, B.F);
+        if (esc.atomos.some(b => b !== a && -hv.punto(b.p, B.F) > z && Math.hypot(...[0, 1].map(i => pr(b.p)[i] - q[i])) < b.r * sc * 0.9)) return;   // tapado por otro átomo
+        s += `<text x="${q[0].toFixed(1)}" y="${(q[1] + fs * 0.36).toFixed(1)}" font-size="${a.el === 'H' ? fs - 1 : fs + 1}" font-weight="700" text-anchor="middle" fill="${a.el === 'H' || a.el === 'F' || a.el === 'B' ? '#14212d' : '#ffffff'}">${a.el}</text>`; });
     if (esc.fijo) s += txt(18, h - (proy ? 34 : 20), esc.fijo, { col: claro ? '#4a5b68' : '#9fb2c2', fw: 500, fs: fs - 1 });
     if (S.paso === 'mezcla' && S.fase && !esc.fijo) { const yl = h - (proy ? 34 : 22), cp = claro ? '#d1540f' : '#e36a26', cn = claro ? '#1a5cad' : '#3a84d8'; s += `<g font-size="${fs - 1}" fill="${tinta}"><circle cx="24" cy="${yl - 5}" r="6" fill="${cp}"/><text x="36" y="${yl}">ψ &gt; 0</text><circle cx="${24 + fs * 5}" cy="${yl - 5}" r="6" fill="${cn}"/><text x="${36 + fs * 5}" y="${yl}">ψ &lt; 0</text></g>`; }
     if (!T.arrastrado && !exporta && !proy && w >= 560 && h > 300 && !enColumna()) s += `<text x="${w - 18}" y="${h - 76}" font-size="${fs - 1}" fill="${tinta}" opacity=".75" text-anchor="end">${MOVIL ? tr('Arrastra para girar · pellizca para acercar') : tr('Arrastra para girar · rueda para acercar')}</text>`;
