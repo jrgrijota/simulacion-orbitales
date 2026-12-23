@@ -255,3 +255,17 @@ body.proy .mini-tira { transform: scale(1.25); transform-origin: 0 0; }
     .mini-op { font-size: 20px; }
     .pasos button { height: 48px; }
 }
+
+/* ── Móvil girado (apaisado y 560 px de alto o menos): cabecera compacta y el visor a todo el alto ── */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 761px) {
+    .cab { gap: 6px 10px; padding: 4px 10px; }
+    .cab { flex-wrap: nowrap; }
+    .marca-t, .cab-der [data-acc="proy"] { display: none; }
+    .cab-der { gap: 6px; flex-wrap: nowrap; }
+    .cab-der .rot { display: none; }
+    .cab-der .btn, .cab .seg button, .cab #seg-vista button { padding: 0 9px; }
+    .cab .redes { gap: 0; }
+    .cuerpo { grid-template-columns: 280px minmax(0, 1fr); padding: 6px 8px; gap: 8px; }
+    .vis { height: calc(100vh - 52px - 12px); }
+    .izq { max-height: calc(100vh - 52px - 12px); }
+}
